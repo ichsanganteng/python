@@ -1,0 +1,236 @@
+# Pemetaan kebutuhan pekerjaan -> kategori produk teknologi (VoiceJob AI).
+#
+# Satu aturan = satu "kebutuhan" (need). Aturan aktif bila judul lowongan memuat salah satu `roles`,
+# atau skill/deskripsi/kualifikasi memuat salah satu `terms`. Pemetaan TIDAK hanya berdasarkan jabatan:
+# bukti dari deskripsi, kualifikasi, dan skill ikut menaikkan prioritas (lihat src/products/recommendation.py).
+#
+# Per kategori:
+#   priority       : dasar urutan (semakin besar semakin didahulukan)
+#   requires_terms : kategori hanya aktif bila salah satu istilah ini muncul di judul/skill/deskripsi/kualifikasi
+#                    (mencegah produk dipaksakan tanpa hubungan yang jelas dengan lowongan)
+#   reason         : alasan yang ditampilkan ke pengguna
+#   specifications : bukti spesifikasi produk yang dicari (regex, tidak peka huruf)
+#   keywords       : kata kunci pencarian live tambahan khusus aturan ini (opsional; dasar ada di product_categories.yaml)
+#
+# Nama kategori harus ada di config/product_categories.yaml.
+rules:
+  - need: Desain visual
+    roles: [graphic designer, graphic design, desain grafis, desainer grafis, visual designer, ui ux designer, ui designer, ux designer, illustrator, ilustrator, content creator design]
+    terms: [adobe photoshop, photoshop, adobe illustrator, illustrator, figma, coreldraw, corel draw, canva, desain grafis, desain visual, tipografi, digital painting, ilustrasi digital, wacom]
+    categories:
+      monitor:
+        priority: 30
+        reason: Layar tambahan untuk meninjau kanvas dan detail visual.
+        keywords: {id: [monitor desain grafis ips], en: [ips monitor srgb design]}
+        specifications:
+          - {label: Panel IPS, pattern: '\bips\b'}
+          - {label: Cakupan warna dicantumkan, pattern: '\b(?:srgb|dci[\s-]?p3|adobe\s*rgb)\b'}
+      laptop:
+        priority: 20
+        reason: Perangkat kerja untuk membuat dan merevisi materi visual.
+        keywords: {id: [laptop desain grafis], en: [laptop for graphic design]}
+        specifications:
+          - {label: RAM dicantumkan, pattern: '\b(?:ram|memori|memory)\b.{0,15}\b\d+\s*gb\b'}
+          - {label: Panel IPS, pattern: '\bips\b'}
+      pen_tablet:
+        priority: 25
+        requires_terms: [ilustrasi, illustration, illustrator, drawing, menggambar, digital painting, photoshop, procreate, sketsa, sketch, wacom, clip studio]
+        reason: Pen tablet untuk menggambar dan menyunting ilustrasi secara presisi.
+        keywords: {id: [pen tablet ilustrasi digital], en: [drawing pen tablet]}
+        specifications:
+          - {label: Tingkat tekanan pena dicantumkan, pattern: '\b\d{4}\s*(?:level|tingkat)\b'}
+
+  - need: Pengembangan perangkat lunak
+    roles: [programmer, software engineer, software developer, web developer, backend developer, frontend developer, fullstack developer, full stack developer, mobile developer, android developer, ios developer, pengembang perangkat lunak, developer]
+    terms: [docker, visual studio code, pengembangan perangkat lunak, pengembangan aplikasi, unit testing, ci cd, laravel, repositori git, git, javascript, typescript, java, kotlin, flutter, react, node js, golang, python developer]
+    categories:
+      laptop:
+        priority: 30
+        reason: Perangkat utama untuk menulis kode, menjalankan alat pengembangan, dan menguji aplikasi.
+        keywords: {id: [laptop programmer ram 16gb], en: [developer laptop 16gb ram ssd]}
+        specifications:
+          - {label: RAM dicantumkan, pattern: '\b(?:ram|memori|memory)\b.{0,15}\b\d+\s*gb\b'}
+          - {label: Penyimpanan SSD dicantumkan, pattern: '\b(?:ssd|nvme)\b'}
+      monitor:
+        priority: 10
+        reason: Ruang layar tambahan untuk menampilkan editor dan dokumentasi bersamaan.
+        keywords: {id: [monitor programmer 24 inch], en: [monitor for programming]}
+        specifications:
+          - {label: Resolusi dicantumkan, pattern: '\b(?:fhd|full hd|qhd|uhd|4k|\d{3,4}\s*[x×]\s*\d{3,4})\b'}
+      keyboard:
+        priority: 8
+        reason: Keyboard eksternal untuk kenyamanan mengetik kode dalam waktu lama.
+        keywords: {id: [keyboard mechanical programmer], en: [mechanical keyboard for coding]}
+        specifications:
+          - {label: Jenis switch dicantumkan, pattern: '\b(?:mechanical|mekanikal|switch)\b'}
+
+  - need: Penyuntingan video
+    roles: [video editor, penyunting video, editor video, motion designer, motion graphic, videographer, videografer]
+    terms: [adobe premiere pro, premiere pro, davinci resolve, editing video, video editing, video rendering, after effects, final cut, color grading, rendering]
+    categories:
+      laptop:
+        priority: 30
+        reason: Perangkat kerja untuk menyiapkan dan menyunting materi video.
+        keywords: {id: [laptop editing video rtx], en: [video editing laptop gpu]}
+        specifications:
+          - {label: GPU diskret dicantumkan, pattern: '\b(?:geforce|radeon\s+rx|rtx\s*\d+)\b'}
+          - {label: RAM dicantumkan, pattern: '\b(?:ram|memori|memory)\b.{0,15}\b\d+\s*gb\b'}
+      ssd:
+        priority: 25
+        reason: Penyimpanan tambahan untuk aset dan hasil penyuntingan video.
+        keywords: {id: [ssd nvme 1tb editing], en: [nvme ssd 1tb video editing]}
+        specifications:
+          - {label: Kapasitas dicantumkan, pattern: '\b\d+(?:[.,]\d+)?\s*(?:gb|tb)\b'}
+          - {label: Antarmuka dicantumkan, pattern: '\b(?:nvme|sata|usb[\s-]?(?:3|c))\b'}
+      monitor:
+        priority: 20
+        requires_terms: [color grading, grading, color, warna, monitor, layar, resolusi, 4k, hdr, display]
+        reason: Monitor dengan akurasi warna untuk meninjau hasil penyuntingan dan color grading.
+        keywords: {id: [monitor color grading 4k], en: [4k monitor video editing]}
+        specifications:
+          - {label: Cakupan warna dicantumkan, pattern: '\b(?:srgb|dci[\s-]?p3|adobe\s*rgb|hdr)\b'}
+          - {label: Resolusi dicantumkan, pattern: '\b(?:4k|uhd|qhd|\d{3,4}\s*[x×]\s*\d{3,4})\b'}
+
+  - need: Dukungan TI
+    roles: [it support, technical support engineer, technical support, helpdesk it, help desk, helpdesk, desktop support, field support, it staff, staff it, teknisi komputer, teknisi it, it officer]
+    terms: [troubleshooting jaringan, network troubleshooting, konfigurasi router, konfigurasi switch, tcp ip, vlan, mikrotik, helpdesk, troubleshooting komputer, troubleshooting hardware, instalasi software, instalasi perangkat lunak, install ulang, windows server, active directory, lan tester, kabel lan, ethernet, perakitan komputer, perbaikan komputer, maintenance komputer, pemeliharaan jaringan]
+    categories:
+      laptop:
+        priority: 20
+        reason: Perangkat kerja untuk diagnostik, tiket, dan administrasi sistem.
+        keywords: {id: [laptop bisnis it support], en: [business laptop ethernet port]}
+        specifications:
+          - {label: Konektivitas Ethernet dicantumkan, pattern: '\b(?:ethernet|rj[\s-]?45)\b'}
+      network:
+        priority: 25
+        requires_terms: [jaringan, network, router, switch, wifi, ethernet, vlan, mikrotik, tcp ip, access point]
+        reason: Perangkat jaringan untuk tugas konfigurasi atau diagnosis yang disebut dalam lowongan.
+        keywords: {id: [managed switch jaringan kantor], en: [managed network switch]}
+        specifications:
+          - {label: Konektivitas jaringan dicantumkan, pattern: '\b(?:gigabit|ethernet|wi[\s-]?fi|vlan)\b'}
+      network_tools:
+        priority: 22
+        requires_terms: [kabel lan, kabel utp, kabel jaringan, lan tester, crimping, krimping, instalasi jaringan, pemasangan jaringan, pemeliharaan jaringan, cabling, rj45, utp, cat6, cat5e, perakitan, infrastruktur jaringan, teknisi jaringan]
+        reason: Alat instalasi dan pengujian kabel jaringan yang dibutuhkan untuk pemasangan dan perawatan.
+        keywords: {id: [lan tester rj45, tang crimping rj45], en: [lan cable tester, network crimping tool]}
+        specifications:
+          - {label: Dukungan RJ45 dicantumkan, pattern: '\brj[\s-]?45\b'}
+      ssd:
+        priority: 10
+        requires_terms: [upgrade, instalasi os, install ulang, instalasi sistem operasi, perakitan, perbaikan komputer, hardware, penyimpanan, storage, ssd, harddisk, hard disk, backup data]
+        reason: SSD untuk upgrade atau penggantian penyimpanan komputer pengguna.
+        keywords: {id: [ssd internal upgrade komputer], en: [internal ssd upgrade]}
+        specifications:
+          - {label: Kapasitas dicantumkan, pattern: '\b\d+(?:[.,]\d+)?\s*(?:gb|tb)\b'}
+
+  - need: Rekayasa jaringan
+    roles: [network engineer, network administrator, teknisi jaringan, network technician, noc engineer, network specialist, administrator jaringan, network operation]
+    terms: [routing, switching, vlan, ospf, bgp, mikrotik, cisco, ccna, ccnp, access point, wifi, fiber optic, fiber optik, cabling, lan tester, subnetting, firewall jaringan, konfigurasi router, konfigurasi switch, troubleshooting jaringan, network troubleshooting]
+    categories:
+      network:
+        priority: 30
+        reason: Router, switch, atau access point untuk konfigurasi dan uji coba jaringan yang disebut lowongan.
+        keywords: {id: [router mikrotik, managed switch gigabit, access point wifi], en: [managed switch gigabit, wifi 6 access point]}
+        specifications:
+          - {label: Konektivitas jaringan dicantumkan, pattern: '\b(?:gigabit|ethernet|wi[\s-]?fi|vlan|poe)\b'}
+      network_tools:
+        priority: 25
+        requires_terms: [kabel, cabling, lan tester, crimping, krimping, instalasi jaringan, pemasangan jaringan, fiber optic, fiber optik, rj45, utp, cat6, cat5e, infrastruktur jaringan, teknisi jaringan, network technician, patch panel]
+        reason: LAN tester dan alat crimping untuk instalasi serta diagnosis kabel.
+        keywords: {id: [lan tester rj45, tang crimping rj45], en: [lan cable tester, network cable crimping tool]}
+        specifications:
+          - {label: Dukungan RJ45 dicantumkan, pattern: '\brj[\s-]?45\b'}
+      laptop:
+        priority: 15
+        reason: Perangkat kerja untuk konsol konfigurasi, monitoring, dan dokumentasi jaringan.
+        keywords: {id: [laptop bisnis port ethernet], en: [business laptop ethernet port]}
+        specifications:
+          - {label: Konektivitas Ethernet dicantumkan, pattern: '\b(?:ethernet|rj[\s-]?45)\b'}
+
+  - need: Administrasi sistem dan server
+    roles: [system administrator, sysadmin, server administrator, administrator sistem, devops engineer, site reliability engineer, cloud engineer, infrastructure engineer, database administrator, it infrastructure]
+    terms: [windows server, linux server, ubuntu server, virtualisasi, virtualization, vmware, proxmox, hyper v, active directory, backup server, data center, rack server, kubernetes, administrasi server, server maintenance, pemeliharaan server, nas, ups, storage server]
+    categories:
+      server:
+        priority: 28
+        requires_terms: [server, data center, virtualisasi, virtualization, vmware, proxmox, hyper v, rack, on premise, on premises]
+        reason: Server untuk kebutuhan administrasi, virtualisasi, atau layanan yang disebut lowongan.
+        keywords: {id: [server rack perusahaan], en: [rack server]}
+        specifications:
+          - {label: Prosesor server dicantumkan, pattern: '\b(?:xeon|epyc)\b'}
+          - {label: RAM dicantumkan, pattern: '\b(?:ram|memori|memory)\b.{0,15}\b\d+\s*gb\b'}
+      nas:
+        priority: 22
+        requires_terms: [backup, nas, file server, penyimpanan terpusat, storage, penyimpanan, data center, shared folder]
+        reason: NAS untuk backup dan penyimpanan terpusat yang disebut lowongan.
+        keywords: {id: [nas storage backup kantor], en: [nas network storage backup]}
+        specifications:
+          - {label: Jumlah bay dicantumkan, pattern: '\b\d+\s*[- ]?bay\b'}
+      ups:
+        priority: 18
+        requires_terms: [ups, listrik, power, data center, server, uptime, availability, ketersediaan]
+        reason: UPS untuk menjaga server tetap menyala saat gangguan listrik.
+        keywords: {id: [ups server online], en: [ups for server]}
+        specifications:
+          - {label: Kapasitas daya dicantumkan, pattern: '\b\d+\s*(?:va|kva|watt|w)\b'}
+      ssd:
+        priority: 15
+        reason: SSD untuk penyimpanan server atau workstation administrasi.
+        keywords: {id: [ssd enterprise server], en: [enterprise ssd]}
+        specifications:
+          - {label: Kapasitas dicantumkan, pattern: '\b\d+(?:[.,]\d+)?\s*(?:gb|tb)\b'}
+      laptop:
+        priority: 12
+        reason: Perangkat kerja untuk akses konsol, skrip, dan monitoring.
+        keywords: {id: [laptop bisnis sysadmin], en: [business laptop]}
+        specifications:
+          - {label: RAM dicantumkan, pattern: '\b(?:ram|memori|memory)\b.{0,15}\b\d+\s*gb\b'}
+
+  - need: Keamanan siber
+    roles: [cyber security, cybersecurity, security engineer, security analyst, penetration tester, pentester, soc analyst, information security, keamanan siber, keamanan informasi, it security, security operation]
+    terms: [firewall, penetration testing, pentest, vulnerability assessment, siem, ids ips, network security, keamanan jaringan, ethical hacking, kali linux, wireshark, nmap, burp suite, owasp, incident response, threat hunting, forensik digital, digital forensic]
+    categories:
+      firewall:
+        priority: 28
+        requires_terms: [firewall, network security, keamanan jaringan, perimeter, utm, ids, ips, vpn, gateway]
+        reason: Firewall appliance untuk pengamanan perimeter jaringan yang disebut lowongan.
+        keywords: {id: [firewall appliance kantor], en: [firewall appliance small business]}
+        specifications:
+          - {label: Throughput dicantumkan, pattern: '\b\d+(?:[.,]\d+)?\s*(?:gbps|mbps)\b'}
+      network:
+        priority: 20
+        requires_terms: [jaringan, network, router, switch, wireshark, packet, wifi, wireless, lan]
+        reason: Network adapter atau perangkat jaringan untuk pengujian dan pemantauan lalu lintas.
+        keywords: {id: [wifi adapter monitor mode, network adapter usb gigabit], en: [usb wifi adapter monitor mode, gigabit network adapter]}
+        specifications:
+          - {label: Konektivitas jaringan dicantumkan, pattern: '\b(?:gigabit|ethernet|wi[\s-]?fi|802\.11)\b'}
+      laptop:
+        priority: 22
+        reason: Perangkat kerja untuk analisis keamanan, lab virtual, dan pengujian.
+        keywords: {id: [laptop ram 16gb virtualisasi], en: [laptop 16gb ram virtualization]}
+        specifications:
+          - {label: RAM dicantumkan, pattern: '\b(?:ram|memori|memory)\b.{0,15}\b\d+\s*gb\b'}
+
+  - need: Analisis data
+    roles: [data analyst, data scientist, business intelligence analyst, business analyst, analis data, analis bisnis, data engineer, bi analyst]
+    terms: [sql, python, power bi, tableau, excel, data visualization, machine learning, analisis data, looker, pandas, spreadsheet, statistik, dashboard]
+    categories:
+      laptop:
+        priority: 25
+        reason: Perangkat kerja untuk mengolah data dan menjalankan perangkat analisis.
+        keywords: {id: [laptop analisis data ram 16gb], en: [laptop for data analysis 16gb ram]}
+        specifications:
+          - {label: RAM dicantumkan, pattern: '\b(?:ram|memori|memory)\b.{0,15}\b\d+\s*gb\b'}
+      monitor:
+        priority: 15
+        reason: Layar tambahan untuk membandingkan dataset, laporan, dan dashboard.
+        keywords: {id: [monitor 27 inch kerja data], en: [27 inch monitor spreadsheet]}
+        specifications:
+          - {label: Resolusi dicantumkan, pattern: '\b(?:fhd|full hd|qhd|uhd|4k)\b'}
+      ssd:
+        priority: 10
+        requires_terms: [dataset besar, big data, data warehouse, etl, penyimpanan, storage, backup, large dataset, data lake]
+        reason: SSD eksternal untuk menyimpan dataset besar dan cadangan hasil analisis.
+        keywords: {id: [ssd eksternal 1tb], en: [external ssd 1tb]}
+        specifications:
+          - {label: Kapasitas dicantumkan, pattern: '\b\d+(?:[.,]\d+)?\s*(?:gb|tb)\b'}

@@ -1,0 +1,27 @@
+{
+  "jobs": [
+    {
+      "job_title": "Data Analyst",
+      "company_name": "PT Contoh Analitika",
+      "city": "Jakarta Selatan",
+      "province": "DKI Jakarta",
+      "job_type": "Full-time",
+      "work_mode": "Hybrid",
+      "education_level": "S1",
+      "experience_level": "Mid level",
+      "years_of_experience": 2,
+      "required_skills": ["SQL", "Python", "Power BI"],
+      "salary_min": 8000000,
+      "salary_max": 12000000,
+      "salary_period": "month",
+      "currency": "IDR",
+      "job_description": "Mengolah data penjualan, membuat dashboard, dan menyusun laporan analisis.",
+      "qualifications": "S1 Statistika/Informatika; menguasai SQL dan Power BI.",
+      "benefits": "Asuransi kesehatan",
+      "posted_date": "2026-12-10",
+      "expired_date": "2027-01-10",
+      "job_url": "https://contoh-portal.id/lowongan/data-analyst-67890",
+      "category": "Data"
+    }
+  ]
+}

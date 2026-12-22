@@ -1,0 +1,18 @@
+# Fallback TANPA pin versi, dipakai install.bat hanya bila requirements.txt (versi terpin, teruji di Python 3.11)
+# gagal dipasang pada versi Python lain. Versi yang terpasang akan berbeda dari yang diuji; catat hasil `pip freeze`.
+faster-whisper>=1.1
+streamlit>=1.40
+plotly>=5.20
+pandas>=2.2
+numpy>=1.26
+scikit-learn>=1.4
+requests>=2.31
+beautifulsoup4>=4.12
+lxml>=5.0
+PyYAML>=6.0
+python-dotenv>=1.0
+tzdata
+openpyxl>=3.1
+python-docx>=1.1
+pytest>=8.0
+jiwer>=3.0

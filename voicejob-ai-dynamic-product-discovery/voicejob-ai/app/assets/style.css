@@ -1,0 +1,53 @@
+/* VoiceJob AI - gaya minimalis profesional */
+:root {
+  --vj-primary: #1f4e79;
+  --vj-primary-light: #e8f0f8;
+  --vj-accent: #2e8b57;
+  --vj-warn: #b7791f;
+  --vj-danger: #b23a48;
+  --vj-muted: #6b7280;
+  --vj-border: #e5e7eb;
+  --vj-radius: 12px;
+}
+
+.block-container { padding-top: 1.6rem; padding-bottom: 2rem; max-width: 1200px; }
+
+.vj-hero {
+  background: linear-gradient(135deg, var(--vj-primary) 0%, #2f6ea5 100%);
+  color: #fff; border-radius: var(--vj-radius); padding: 1.3rem 1.6rem; margin-bottom: 1.2rem;
+}
+.vj-hero h1 { margin: 0; font-size: 1.7rem; color: #fff; }
+.vj-hero p { margin: .3rem 0 0; opacity: .92; }
+
+.vj-card {
+  border: 1px solid var(--vj-border); border-radius: var(--vj-radius); padding: 1rem 1.1rem;
+  background: #fff; margin-bottom: .8rem; box-shadow: 0 1px 2px rgba(0,0,0,.04);
+}
+.vj-card h4 { margin: 0 0 .2rem; color: var(--vj-primary); font-size: 1.05rem; }
+.vj-card .meta { color: var(--vj-muted); font-size: .9rem; margin-bottom: .4rem; }
+.vj-card .reason { font-size: .9rem; color: #374151; margin-top: .4rem; }
+
+.vj-metric {
+  border: 1px solid var(--vj-border); border-radius: var(--vj-radius); padding: .8rem 1rem; background: #fff;
+}
+.vj-metric .label { color: var(--vj-muted); font-size: .85rem; }
+.vj-metric .value { font-size: 1.6rem; font-weight: 700; color: var(--vj-primary); }
+
+.vj-badge {
+  display: inline-block; padding: .15rem .55rem; border-radius: 999px; font-size: .78rem; font-weight: 600;
+  margin-right: .3rem; margin-bottom: .2rem; border: 1px solid transparent;
+}
+.vj-badge.very-relevant { background: #dcfce7; color: #166534; }
+.vj-badge.relevant { background: #dbeafe; color: #1e40af; }
+.vj-badge.fair { background: #fef3c7; color: #92400e; }
+.vj-badge.low { background: #fee2e2; color: #991b1b; }
+.vj-badge.neutral { background: var(--vj-primary-light); color: var(--vj-primary); }
+.vj-badge.skill-ok { background: #dcfce7; color: #166534; }
+.vj-badge.skill-missing { background: #f3f4f6; color: #6b7280; text-decoration: line-through; }
+.vj-badge.offline { background: #fef3c7; color: #92400e; border-color: #f59e0b; }
+.vj-badge.live { background: #dcfce7; color: #166534; border-color: #22c55e; }
+
+.vj-note { font-size: .85rem; color: var(--vj-muted); }
+.vj-score { font-size: 1.5rem; font-weight: 700; color: var(--vj-accent); }
+
+div[data-testid="stSidebar"] { background: #f8fafc; }

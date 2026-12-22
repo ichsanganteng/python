@@ -1,0 +1,43 @@
+# VoiceJob AI - dependensi Python 3.11 (Windows 10/11, CPU).
+# Versi di bawah adalah versi yang benar-benar terpasang dan diuji pada lingkungan pengembangan (13 Des 2026).
+# Pasang: python -m pip install -r requirements.txt
+
+
+# Speech Recognition
+faster-whisper==1.2.1
+ctranslate2==4.9.3
+av==18.1.1
+onnxruntime==1.32.0
+huggingface_hub==2.7.0
+tokenizers==0.23.3
+
+# Antarmuka & visualisasi
+streamlit==1.68.0
+plotly==7.2.0
+altair==6.4.0
+pyarrow==26.0.1
+
+# Data & machine learning
+pandas==3.1.2
+numpy==2.4.6
+scikit-learn==1.9.1
+scipy==1.17.1
+
+# Web scraping
+requests==2.34.2
+beautifulsoup4==4.15.0
+lxml==6.2.1
+
+# Konfigurasi & utilitas
+PyYAML==6.0.4
+python-dotenv==1.2.4
+tzdata==2026.6
+# (soundfile dihapus 17 Des 2026: tidak dipakai; dekode audio memakai PyAV bawaan faster-whisper)
+
+# Pengujian & evaluasi
+pytest==9.2.0
+jiwer==4.0.0
+
+# Dokumentasi & ekspor laporan (Markdown -> DOCX, tabel -> Excel .xlsx)
+python-docx==1.2.0
+openpyxl==3.1.5

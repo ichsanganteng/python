@@ -1,0 +1,78 @@
+rules:
+  - need: Desain visual
+    roles: [graphic designer, graphic design, desain grafis, desainer grafis, visual designer, ui ux designer]
+    terms: [adobe photoshop, photoshop, adobe illustrator, illustrator, figma, desain grafis, desain visual, tipografi]
+    categories:
+      monitor:
+        priority: 30
+        reason: Layar tambahan untuk meninjau kanvas dan detail visual.
+        specifications:
+          - {label: Panel IPS, pattern: '\bips\b'}
+          - {label: Cakupan warna dicantumkan, pattern: '\b(?:srgb|dci[\s-]?p3|adobe\s*rgb)\b'}
+      laptop:
+        priority: 20
+        reason: Perangkat kerja untuk membuat dan merevisi materi visual.
+        specifications:
+          - {label: RAM dicantumkan, pattern: '\b(?:ram|memori|memory)\b.{0,15}\b\d+\s*gb\b'}
+          - {label: Panel IPS, pattern: '\bips\b'}
+  - need: Pengembangan perangkat lunak
+    roles: [programmer, software engineer, software developer, web developer, backend developer, frontend developer, fullstack developer, pengembang perangkat lunak]
+    terms: [docker, visual studio code, pengembangan perangkat lunak, pengembangan aplikasi, unit testing, ci cd, laravel, repositori git]
+    categories:
+      laptop:
+        priority: 30
+        reason: Perangkat utama untuk menulis kode, menjalankan alat pengembangan, dan menguji aplikasi.
+        specifications:
+          - {label: RAM dicantumkan, pattern: '\b(?:ram|memori|memory)\b.{0,15}\b\d+\s*gb\b'}
+          - {label: Penyimpanan SSD dicantumkan, pattern: '\b(?:ssd|nvme)\b'}
+      monitor:
+        priority: 10
+        reason: Ruang layar tambahan untuk menampilkan editor dan dokumentasi bersamaan.
+        specifications:
+          - {label: Resolusi dicantumkan, pattern: '\b(?:fhd|full hd|qhd|uhd|4k|\d{3,4}\s*[x×]\s*\d{3,4})\b'}
+  - need: Penyuntingan video
+    roles: [video editor, penyunting video, editor video, motion designer]
+    terms: [adobe premiere pro, premiere pro, davinci resolve, editing video, video editing, video rendering, after effects]
+    categories:
+      laptop:
+        priority: 30
+        reason: Perangkat kerja untuk menyiapkan dan menyunting materi video.
+        specifications:
+          - {label: GPU diskret dicantumkan, pattern: '\b(?:geforce|radeon\s+rx|rtx\s*\d+)\b'}
+          - {label: RAM dicantumkan, pattern: '\b(?:ram|memori|memory)\b.{0,15}\b\d+\s*gb\b'}
+      ssd:
+        priority: 25
+        reason: Penyimpanan tambahan untuk aset dan hasil penyuntingan video.
+        specifications:
+          - {label: Kapasitas dicantumkan, pattern: '\b\d+(?:[.,]\d+)?\s*(?:gb|tb)\b'}
+          - {label: Antarmuka dicantumkan, pattern: '\b(?:nvme|sata|usb[\s-]?(?:3|c))\b'}
+  - need: Dukungan TI dan jaringan
+    roles: [it support, technical support engineer, helpdesk it, help desk, network engineer, network administrator, teknisi jaringan, system administrator, sysadmin, desktop support, field support]
+    terms: [troubleshooting jaringan, network troubleshooting, konfigurasi router, konfigurasi switch, tcp ip, vlan, mikrotik, helpdesk, troubleshooting komputer, instalasi software, windows server, active directory, lan tester, kabel lan, ethernet]
+    categories:
+      laptop:
+        priority: 20
+        reason: Perangkat kerja untuk diagnostik, tiket, dan administrasi sistem.
+        specifications:
+          - {label: Konektivitas Ethernet dicantumkan, pattern: '\b(?:ethernet|rj[\s-]?45)\b'}
+      network:
+        priority: 25
+        requires_terms: [jaringan, network, router, switch, wifi, ethernet, vlan, mikrotik]
+        reason: Perangkat jaringan untuk tugas konfigurasi atau diagnosis yang disebut dalam lowongan.
+        specifications:
+          - {label: Konektivitas jaringan dicantumkan, pattern: '\b(?:gigabit|ethernet|wi[\s-]?fi|vlan)\b'}
+
+- need: Analisis data
+  roles: [data analyst, data scientist, business intelligence analyst, business analyst, analis data, analis bisnis]
+  terms: [sql, python, power bi, tableau, excel, data visualization, machine learning, analisis data]
+  categories:
+    laptop:
+      priority: 25
+      reason: Perangkat kerja untuk mengolah data dan menjalankan perangkat analisis.
+      specifications:
+        - {label: RAM dicantumkan, pattern: '\\b(?:ram|memori|memory)\\b.{0,15}\\b\\d+\\s*gb\\b'}
+    monitor:
+      priority: 15
+      reason: Layar tambahan untuk membandingkan dataset, laporan, dan dashboard.
+      specifications:
+        - {label: Resolusi dicantumkan, pattern: '\\b(?:fhd|full hd|qhd|uhd|4k)\\b'}

@@ -1,0 +1,13 @@
+# Konfigurasi Streamlit VoiceJob AI (dipakai run.bat, Docker, dan hosting).
+[server]
+headless = true
+# Batas unggah disamakan dengan batas audio aplikasi (speech.max_file_size_mb = 25) agar file besar ditolak
+# sebelum masuk memori server (default Streamlit 200 MB).
+maxUploadSize = 25
+enableXsrfProtection = true
+
+[browser]
+gatherUsageStats = false
+
+[client]
+showErrorDetails = "stacktrace"

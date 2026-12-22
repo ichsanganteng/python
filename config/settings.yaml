@@ -1,0 +1,103 @@
+# Konfigurasi utama VoiceJob AI.
+# Nilai di sini dapat ditimpa oleh environment variable (lihat .env.example).
+app:
+  name: "VoiceJob AI"
+  version: "0.2.0"
+  timezone: "Asia/Jakarta"
+  language: "id"
+
+paths:
+  database: "data/voicejob.db"
+  products_database: "data/products.db"
+  raw_dir: "data/raw"
+  cleaned_dir: "data/cleaned"
+  test_audio_dir: "data/test_audio"
+  test_dataset_dir: "data/test_dataset"
+  logs_dir: "logs"
+  models_dir: "models"
+  live_cache_dir: "data/cache"          # cache hasil provider produk live (terpisah dari products.db)
+  import_dir: "data/import"             # dataset lowongan/produk dari anggota tim (jobs/, products/, templates/)
+  import_logs_dir: "logs/import"        # laporan hasil import (JSON)
+  backup_dir: "backups"                 # cadangan SQLite sebelum import/optimasi
+
+speech:
+  # Model ringan untuk CPU. Pilihan: tiny, base, small, medium (semakin besar semakin akurat dan lambat).
+  default_model: "small"
+  available_models: ["tiny", "base", "small", "medium"]
+  device: "cpu"
+  compute_type: "int8"
+  language: "id"
+  beam_size: 5
+  vad_filter: true
+  max_file_size_mb: 25
+  max_duration_sec: 120
+  allowed_extensions: [".wav", ".mp3", ".m4a", ".ogg", ".flac", ".webm"]
+  # Kata-kata domain untuk membantu model mengenali istilah teknis (initial_prompt).
+  initial_prompt: "Carikan lowongan kerja DevOps Engineer, Software Engineer, Data Analyst, IT Support, Laravel Developer, UI UX Designer di Jakarta, Bandung, Surabaya dengan gaji lima juta rupiah."
+
+scraper:
+  user_agent: "VoiceJobAI-Academic/0.1 (proyek UAS mahasiswa; kontak melalui README repositori)"
+  request_timeout_sec: 20
+  rate_limit_sec: 2.0
+  max_retries: 3
+  backoff_factor: 2.0
+  max_pages_per_source: 3
+  default_sources: ["kalibrr", "lokerindonesia", "dealls", "karirhub"]
+  # Lowongan yang sudah lewat tanggal kedaluwarsa atau diposting lebih lama dari ini ditandai expired.
+  max_posting_age_days: 180
+  # Saat pencarian live, halaman detail lowongan yang URL-nya sudah tersimpan dalam N hari terakhir tidak diunduh
+  # ulang (data dari database dipakai). 0 = selalu unduh ulang. Skrip run_scraper.py selalu mengunduh ulang.
+  skip_known_days: 7
+  # Karirhub: jumlah maksimal halaman detail yang diunduh per halaman daftar (tiap detail = 1 permintaan + jeda).
+  karirhub_max_details_per_page: 8
+  # Remotive API: hasil disimpan di cache lokal selama N jam (ketentuan Remotive: maks. 4 permintaan per hari).
+  remotive_cache_hours: 6
+
+recommendation:
+  weights_file: "config/scoring_weights.yaml"
+  top_k: 10
+  min_jobs_for_tfidf: 2
+
+ui:
+  page_size: 10
+  currency_prefix: "Rp"
+  date_format: "%d/%m/%Y"
+
+# ---------------------------------------------------------------------------------------------
+# Rekomendasi produk teknologi pendukung pekerjaan (lihat docs/LIVE_PRODUCT_SOURCES.md).
+# Mode data dipilih di sidebar aplikasi:
+#   offline -> hanya membaca katalog SQLite data/products.db (tanpa permintaan jaringan)
+#   live    -> hanya memanggil provider online di bawah ini (katalog offline tidak dipakai)
+products:
+  offline_limit: 4                 # jumlah rekomendasi dari katalog offline per lowongan
+  live:
+    enabled: true
+    limit: 6                       # jumlah rekomendasi live yang ditampilkan per lowongan
+    max_keywords: 6                # kata kunci pencarian maksimal per lowongan
+    max_keywords_per_category: 2
+    results_per_keyword: 10        # produk maksimal yang diminta ke setiap provider per kata kunci
+    request_timeout_sec: 12        # timeout tiap permintaan HTTP ke provider
+    rate_limit_sec: 2.0            # jeda minimal antar permintaan ke host yang sama
+    cache_ttl_minutes: 360         # hasil provider disimpan sementara (cache terpisah dari products.db)
+    cache_max_entries: 400         # batas jumlah entri cache; entri terlama dihapus
+    providers:
+      # Toko IT Indonesia (plazait.co.id). robots.txt mengizinkan halaman kategori /product/kategori/
+      # (pencarian /product/search/ dan ?q= dilarang, sehingga penyaringan kata kunci dilakukan lokal).
+      plazait:
+        enabled: true
+        max_pages: 1               # halaman katalog per kategori per permintaan (maks. 3)
+        max_detail_pages: 0        # halaman detail (JSON-LD Product) yang diambil untuk spesifikasi; 0 = hanya daftar
+      # Google Shopping melalui API pihak ketiga resmi SerpAPI; aktif hanya bila VOICEJOB_SERPAPI_KEY terisi di .env
+      serpapi_shopping:
+        enabled: true
+        country: id
+        language: id
+      # Google Shopping melalui API Serper.dev; aktif hanya bila VOICEJOB_SERPER_API_KEY terisi di .env
+      serper_shopping:
+        enabled: true
+        country: id
+        language: id
+      # eBay Browse API (API resmi marketplace); aktif bila VOICEJOB_EBAY_CLIENT_ID dan VOICEJOB_EBAY_CLIENT_SECRET terisi
+      ebay_browse:
+        enabled: true
+        marketplace: EBAY_US

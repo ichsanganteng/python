@@ -1,0 +1,31 @@
+id,text,intent,job_title,city,province,skills,education_level,experience_level,years_of_experience,employment_type,work_mode,minimum_salary,maximum_salary,currency,note
+H01,Tolong cariin loker web developer di Semarang yang bisa WFH.,search_job,Web Developer,Semarang,Jawa Tengah,,,,,,Remote,,,,bahasa percakapan
+H02,Saya lulusan SMK jurusan TKJ ingin kerja sebagai teknisi jaringan di Bekasi.,search_job,Network Engineer,Bekasi,Jawa Barat,,SMK,,,,,,,,
+H03,Ada lowongan HR generalist di Jakarta Pusat untuk pengalaman 3 tahun?,search_job,HR Generalist,Jakarta Pusat,DKI Jakarta,,,Mid level,3,,,,,,
+H04,Cari pekerjaan QA engineer dengan Selenium dan Jira di Bandung gaji 7 sampai 9 juta.,search_job,QA Engineer,Bandung,Jawa Barat,Jira,,,,,,7000000,9000000,IDR,Selenium belum ada di kamus skill
+H05,Carikan lowongan kerja sopir pribadi di Depok.,search_job,Driver,Depok,Jawa Barat,,,,,,,,,,
+H06,Lowongan data scientist remote gaji dua puluh juta per bulan.,search_job,Data Scientist,,,,,,,,Remote,20000000,,IDR,
+H07,Cari kerja sebagai social media specialist di Jogja dengan skill Canva.,search_job,Social Media Specialist,Yogyakarta,DI Yogyakarta,Canva,,,,,,,,,
+H08,Saya butuh pekerjaan magang backend developer Python di Jakarta Selatan.,search_job,Backend Developer,Jakarta Selatan,DKI Jakarta,Python,,,,Internship,,,,,
+H09,Carikan loker kontrak staff gudang di Cikarang gaji UMK.,search_job,Warehouse Staff,Cikarang,Jawa Barat,,,,,Contract,,,,IDR,UMK
+H10,Cari lowongan dokter umum di Makassar.,search_job,Dokter,Makassar,Sulawesi Selatan,,,,,,,,,,
+H11,Lowongan senior product manager di Jakarta gaji minimal 25 juta.,search_job,Product Manager,Jakarta,DKI Jakarta,,,Senior,,,,25000000,,IDR,
+H12,Tolong tampilkan pekerjaan mobile developer React Native di Surabaya.,search_job,Mobile Developer,Surabaya,Jawa Timur,React Native,,,,,,,,,
+H13,Cari pekerjaan paruh waktu guru les matematika di Malang.,search_job,Guru,Malang,Jawa Timur,,,,,Part-time,,,,,paruh waktu
+H14,Saya fresh graduate S1 akuntansi cari kerja auditor di Jakarta Barat.,search_job,Auditor,Jakarta Barat,DKI Jakarta,Akuntansi,S1,Fresh graduate,,,,,,,
+H15,Lowongan kerja hybrid system analyst di Tangerang.,search_job,System Analyst,Tangerang,Banten,,,,,,Hybrid,,,,
+H16,Cari loker kurir motor di Medan punya SIM C.,search_job,Kurir,Medan,Sumatera Utara,SIM C,,,,,,,,,
+H17,Cari kerja freelance content writer bahasa Inggris remote.,search_job,Content Writer,,,Bahasa Inggris,,,,Freelance,Remote,,,,
+H18,Carikan lowongan security engineer dengan pengalaman lima tahun di Jakarta.,search_job,Security Engineer,Jakarta,DKI Jakarta,,,Mid level,5,,,,,,
+H19,Lowongan apa saja di Balikpapan?,search_job,,Balikpapan,Kalimantan Timur,,,,,,,,,,tanpa posisi
+H20,Cari pekerjaan admin gudang di Gresik lulusan SMA gaji 3 juta.,search_job,Warehouse Staff,Gresik,Jawa Timur,,SMA,,,,,3000000,,IDR,
+H21,Tolong carikan pekerjaan perawat di Bali.,search_job,Perawat,Denpasar,Bali,,,,,,,,,,Bali -> Denpasar
+H22,Cari lowongan electrical engineer PLC di Karawang.,search_job,Electrical Engineer,Karawang,Jawa Barat,PLC,,,,,,,,,
+H23,Saya cari kerja di Jabodetabek sebagai customer service gaji minimal 4.5 juta.,search_job,Customer Service,,,,,,,,,4500000,,IDR,desimal 4.5
+H24,Lowongan dosen akuntansi S2 di Palembang.,search_job,Dosen,Palembang,Sumatera Selatan,,S2,,,,,,,,
+H25,Cari pekerjaan game developer Unity di Bandung.,search_job,Game Developer,Bandung,Jawa Barat,Unity,,,,,,,,,
+H26,Terima kasih banyak.,unknown,,,,,,,,,,,,,di luar domain
+H27,Selamat sore kak.,greeting,,,,,,,,,,,,,
+H28,Apa saja fitur aplikasi ini?,help,,,,,,,,,,,,,
+H29,Cari lowongan cloud engineer Azure dan Terraform remote gaji 15-20 juta.,search_job,Cloud Engineer,,,Azure;Terraform,,,,,Remote,15000000,20000000,IDR,
+H30,Carikan loker kasir minimarket di Sleman.,search_job,Kasir,Sleman,DI Yogyakarta,,,,,,,,,,

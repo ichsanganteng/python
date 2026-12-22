@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+logs/*.log
+data/voicejob.db
+data/products.db*
+data/backups/
+data/test_audio/tmp/
+data/raw/.cache/
+models/*
+!models/.gitkeep
+.pytest_cache/
+.streamlit/secrets.toml
+*.tmp
+backups/

@@ -1,0 +1,29 @@
+# Bobot awal Weighted Scoring (rancangan awal, harus dievaluasi dengan dataset relevansi berlabel).
+# Total bobot aktif dinormalisasi ulang berdasarkan kriteria yang benar-benar disebutkan pengguna.
+weights:
+  job_title: 0.30      # Kesesuaian posisi pekerjaan (TF-IDF + cosine similarity)
+  skills: 0.25         # Kesesuaian skill
+  location: 0.15       # Kesesuaian lokasi (provinsi/kota/remote)
+  experience: 0.10     # Kesesuaian tingkat pengalaman
+  education: 0.10      # Kesesuaian tingkat pendidikan
+  salary: 0.10         # Kesesuaian gaji
+
+# Skor yang diberikan ketika pengguna menyebut kriteria tetapi data lowongan tidak tersedia.
+# Tidak boleh 1.0 (tidak memberi skor penuh tanpa bukti). Kriteria ini dicatat sebagai "tidak diketahui".
+unknown_criterion_score: 0.5
+
+# Kategori relevansi berdasarkan skor akhir (persen). Parameter rancangan awal, bukan standar ilmiah.
+categories:
+  - { min: 85, label: "Sangat Relevan" }
+  - { min: 70, label: "Relevan" }
+  - { min: 50, label: "Cukup Relevan" }
+  - { min: 0,  label: "Kurang Relevan" }
+
+# Skor lokasi bertingkat
+location_scores:
+  same_city: 1.0
+  same_province: 0.7
+  remote_match: 1.0
+  jabodetabek_match: 0.85
+  remote_global: 0.7     # lowongan remote internasional (Remotive) bagi pengguna yang menyebut kota tertentu
+  different: 0.0

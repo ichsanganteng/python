@@ -1,0 +1,31 @@
+id,file_name,reference_text,condition,speaker_code,note
+S01,s01_normal_devops.wav,Carikan saya lowongan DevOps Engineer di Jakarta dengan skill Docker dan Kubernetes,normal,A1,belum direkam
+S02,s02_normal_software.wav,Saya fresh graduate yang mencari pekerjaan sebagai Software Engineer di Bandung,normal,A1,belum direkam
+S03,s03_normal_data_analyst.wav,Cari pekerjaan Data Analyst remote dengan gaji minimal lima juta rupiah,normal,A2,belum direkam
+S04,s04_normal_it_support.wav,Carikan saya lowongan kerja IT Support di Jakarta Selatan,normal,A2,belum direkam
+S05,s05_normal_jabodetabek.wav,Cari pekerjaan DevOps Engineer di Jabodetabek,normal,A3,belum direkam
+S06,s06_normal_programmer.wav,Saya fresh graduate cari pekerjaan programmer di Bandung,normal,A3,belum direkam
+S07,s07_normal_laravel.wav,Carikan lowongan Laravel Developer dengan gaji minimal delapan juta,normal,A4,belum direkam
+S08,s08_normal_backend.wav,Cari pekerjaan remote untuk Backend Developer,normal,A4,belum direkam
+S09,s09_normal_uiux.wav,Carikan pekerjaan freelance sebagai UI UX Designer,normal,A1,belum direkam
+S10,s10_normal_network.wav,Cari pekerjaan Network Engineer di Surabaya dengan pengalaman dua tahun,normal,A2,belum direkam
+S11,s11_noise_admin.wav,Tolong carikan loker admin di Jakarta Selatan gaji empat juta,background_noise,A1,rekam dengan suara latar kafe/kipas
+S12,s12_noise_kasir.wav,Ada lowongan kasir di Tangerang Selatan,background_noise,A2,rekam dengan suara latar
+S13,s13_noise_guru.wav,Cari kerja guru bahasa Inggris di Yogyakarta,background_noise,A3,rekam dengan suara latar
+S14,s14_noise_perawat.wav,Lowongan perawat di Semarang untuk lulusan D3,background_noise,A4,rekam dengan suara latar
+S15,s15_noise_accounting.wav,Saya lulusan S1 akuntansi mencari pekerjaan accounting staff di Medan,background_noise,A1,rekam dengan suara latar
+S16,s16_fast_magang.wav,Carikan lowongan magang data scientist di Jakarta,fast_speech,A2,bicara cepat
+S17,s17_fast_barista.wav,Cari pekerjaan part time barista di Denpasar,fast_speech,A3,bicara cepat
+S18,s18_fast_driver.wav,Lowongan kontrak driver di Makassar,fast_speech,A4,bicara cepat
+S19,s19_slow_cs.wav,Cari pekerjaan full time customer service di Bekasi gaji lima sampai tujuh juta,slow_speech,A1,bicara lambat
+S20,s20_slow_java.wav,Carikan lowongan Senior Java Developer di Jakarta dengan Spring Boot dan PostgreSQL,slow_speech,A2,bicara lambat
+S21,s21_english_terms_frontend.wav,Cari lowongan hybrid untuk Frontend Developer React di Bandung,english_terms,A3,istilah Inggris
+S22,s22_english_terms_ml.wav,Cari pekerjaan machine learning engineer dengan Python dan TensorFlow di Jakarta,english_terms,A4,istilah Inggris
+S23,s23_english_terms_cicd.wav,Cari pekerjaan DevOps dengan CI CD dan Kubernetes di Jakarta Timur,english_terms,A1,istilah Inggris
+S24,s24_english_terms_dotnet.wav,Saya senior dot net developer cari kerja di Tangerang,english_terms,A2,istilah Inggris
+S25,s25_english_terms_cloud.wav,Cari pekerjaan cloud engineer AWS di Jakarta dengan pengalaman tiga tahun,english_terms,A3,istilah Inggris
+S26,s26_short_cari_kerja.wav,Cari kerja,short_command,A4,perintah singkat
+S27,s27_short_loker_bandung.wav,Lowongan di Bandung,short_command,A1,perintah singkat
+S28,s28_short_remote.wav,Cari kerja remote,short_command,A2,perintah singkat
+S29,s29_long_fullstack.wav,Saya lulusan S1 teknik informatika dengan pengalaman dua tahun sebagai fullstack developer menggunakan Node js dan React mencari pekerjaan di Jakarta Selatan dengan gaji minimal sembilan juta per bulan,long_command,A3,perintah panjang
+S30,s30_long_marketing.wav,Tolong carikan saya lowongan digital marketing di Surabaya yang membutuhkan skill SEO dan Google Ads untuk lulusan D3 dengan gaji sekitar lima juta rupiah,long_command,A4,perintah panjang

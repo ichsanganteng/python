@@ -1,0 +1,99 @@
+{
+  "database": "E:\\voicejob-ai-live Scrrap\\voicejob-ai-integrated-optimized\\voicejob-ai\\data\\products.db",
+  "dry_run": false,
+  "started_at": "2026-12-20T12:23:32+00:00",
+  "finished_at": "2026-12-20T12:23:41+00:00",
+  "backup": "E:\\voicejob-ai-live Scrrap\\voicejob-ai-integrated-optimized\\voicejob-ai\\backups\\products_before_optimize_20261220_192332.db",
+  "before": {
+    "exists": true,
+    "path": "E:\\voicejob-ai-live Scrrap\\voicejob-ai-integrated-optimized\\voicejob-ai\\data\\products.db",
+    "size_bytes": 56688640,
+    "rows": 25017,
+    "by_category": {
+      "tanpa_kategori": 24682,
+      "monitor": 305,
+      "network": 26,
+      "ssd": 3,
+      "laptop": 1
+    },
+    "by_source": {
+      "tokopedia": 25012,
+      "plaza it": 5
+    },
+    "scraped_at_min": "2026-11-30T22:04:23+07:00",
+    "scraped_at_max": "2026-12-01T04:38:06+07:00",
+    "null_counts": {
+      "price": 1,
+      "image_url": 0,
+      "description": 25017,
+      "specifications": 25012,
+      "category": 24682
+    },
+    "source_record_bytes": 21519724,
+    "page_size": 4096,
+    "page_count": 13840,
+    "freelist_count": 0,
+    "indexes": [
+      "sqlite_autoindex_products_1",
+      "sqlite_autoindex_products_2",
+      "idx_products_category"
+    ]
+  },
+  "after": {
+    "exists": true,
+    "path": "E:\\voicejob-ai-live Scrrap\\voicejob-ai-integrated-optimized\\voicejob-ai\\data\\products.db",
+    "size_bytes": 26693632,
+    "rows": 25017,
+    "by_category": {
+      "tanpa_kategori": 24927,
+      "network": 35,
+      "ups": 28,
+      "firewall": 15,
+      "monitor": 12
+    },
+    "by_source": {
+      "tokopedia": 25012,
+      "plaza it": 5
+    },
+    "scraped_at_min": "2026-11-30T22:04:23+07:00",
+    "scraped_at_max": "2026-12-01T04:38:06+07:00",
+    "null_counts": {
+      "price": 1,
+      "image_url": 0,
+      "description": 25017,
+      "specifications": 25012,
+      "category": 24927
+    },
+    "source_record_bytes": 375255,
+    "page_size": 4096,
+    "page_count": 6517,
+    "freelist_count": 0,
+    "indexes": [
+      "sqlite_autoindex_products_1",
+      "sqlite_autoindex_products_2",
+      "idx_products_category",
+      "idx_products_scraped_at"
+    ]
+  },
+  "reclassified": 351,
+  "reclassified_transitions": {
+    "monitor -> tanpa_kategori": 293,
+    "tanpa_kategori -> ups": 28,
+    "tanpa_kategori -> network": 10,
+    "tanpa_kategori -> firewall": 15,
+    "ssd -> tanpa_kategori": 3,
+    "network -> tanpa_kategori": 1,
+    "laptop -> tanpa_kategori": 1
+  },
+  "compacted_source_records": 25017,
+  "source_record_bytes_saved": 21144469,
+  "duplicate_identity_groups": 0,
+  "duplicate_url_groups": 0,
+  "similar_listing_groups": 217,
+  "indexes_added": [
+    "idx_products_scraped_at"
+  ],
+  "vacuumed": true,
+  "rows_consistent": true,
+  "report_path": null
+}

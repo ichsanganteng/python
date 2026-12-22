@@ -1,0 +1,60 @@
+# Konfigurasi utama VoiceJob AI.
+# Nilai di sini dapat ditimpa oleh environment variable (lihat .env.example).
+app:
+  name: "VoiceJob AI"
+  version: "0.2.0"
+  timezone: "Asia/Jakarta"
+  language: "id"
+
+paths:
+  database: "data/voicejob.db"
+  products_database: "data/products.db"
+  raw_dir: "data/raw"
+  cleaned_dir: "data/cleaned"
+  test_audio_dir: "data/test_audio"
+  test_dataset_dir: "data/test_dataset"
+  logs_dir: "logs"
+  models_dir: "models"
+
+speech:
+  # Model ringan untuk CPU. Pilihan: tiny, base, small, medium (semakin besar semakin akurat dan lambat).
+  default_model: "small"
+  available_models: ["tiny", "base", "small", "medium"]
+  device: "cpu"
+  compute_type: "int8"
+  language: "id"
+  beam_size: 5
+  vad_filter: true
+  max_file_size_mb: 25
+  max_duration_sec: 120
+  allowed_extensions: [".wav", ".mp3", ".m4a", ".ogg", ".flac", ".webm"]
+  # Kata-kata domain untuk membantu model mengenali istilah teknis (initial_prompt).
+  initial_prompt: "Carikan lowongan kerja DevOps Engineer, Software Engineer, Data Analyst, IT Support, Laravel Developer, UI UX Designer di Jakarta, Bandung, Surabaya dengan gaji lima juta rupiah."
+
+scraper:
+  user_agent: "VoiceJobAI-Academic/0.1 (proyek UAS mahasiswa; kontak melalui README repositori)"
+  request_timeout_sec: 20
+  rate_limit_sec: 2.0
+  max_retries: 3
+  backoff_factor: 2.0
+  max_pages_per_source: 3
+  default_sources: ["kalibrr", "lokerindonesia", "dealls", "karirhub"]
+  # Lowongan yang sudah lewat tanggal kedaluwarsa atau diposting lebih lama dari ini ditandai expired.
+  max_posting_age_days: 180
+  # Saat pencarian live, halaman detail lowongan yang URL-nya sudah tersimpan dalam N hari terakhir tidak diunduh
+  # ulang (data dari database dipakai). 0 = selalu unduh ulang. Skrip run_scraper.py selalu mengunduh ulang.
+  skip_known_days: 7
+  # Karirhub: jumlah maksimal halaman detail yang diunduh per halaman daftar (tiap detail = 1 permintaan + jeda).
+  karirhub_max_details_per_page: 8
+  # Remotive API: hasil disimpan di cache lokal selama N jam (ketentuan Remotive: maks. 4 permintaan per hari).
+  remotive_cache_hours: 6
+
+recommendation:
+  weights_file: "config/scoring_weights.yaml"
+  top_k: 10
+  min_jobs_for_tfidf: 2
+
+ui:
+  page_size: 10
+  currency_prefix: "Rp"
+  date_format: "%d/%m/%Y"

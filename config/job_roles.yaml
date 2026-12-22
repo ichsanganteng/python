@@ -1,0 +1,262 @@
+# Tier: [referensi CPU, target R23 multi, RAM GB, SSD GB, VRAM GB (0 = opsional)].
+workloads:
+  office:
+    tiers: [[Core i3 / Ryzen 3, 3500, 8, 256, 0], [Core i5 / Ryzen 5, 6500, 16, 512, 0]]
+    display: Layar Full HD untuk dokumen dan aplikasi web.
+    connectivity: Wi-Fi stabil dan USB untuk periferal kerja.
+    reason: Aplikasi kantor berjalan pada Minimum; Standard memberi ruang untuk beberapa tab, rapat dan dokumen besar.
+  mobile_office:
+    computer: laptop
+    tiers: [[Core i3 / Ryzen 3, 3500, 8, 256, 0], [Core i5 / Ryzen 5, 6500, 16, 512, 0]]
+    display: Layar Full HD 13–14 inci untuk mobilitas.
+    connectivity: Wi-Fi stabil dan USB-C untuk dok atau pengisian bila didukung.
+    reason: Laptop memudahkan akses aplikasi kerja saat berpindah lokasi; RAM Standard membantu saat rapat dan presentasi bersamaan.
+  lead_office:
+    tiers: [[Core i5 / Ryzen 5, 5000, 8, 256, 0], [Core i5 / Ryzen 5, 6500, 16, 512, 0]]
+    display: Full HD; gunakan monitor kedua jika sering membandingkan laporan.
+    connectivity: Wi-Fi stabil dan keluaran layar eksternal.
+    reason: Target CPU membantu kalkulasi laporan; Standard menyediakan RAM untuk dashboard, spreadsheet dan rapat bersamaan.
+  warehouse:
+    computer: desktop
+    tiers: [[Core i3 / Ryzen 3, 3500, 8, 256, 0], [Core i5 / Ryzen 5, 6500, 16, 512, 0]]
+    display: Full HD pada stasiun kerja.
+    connectivity: Ethernet yang stabil dan USB untuk integrasi periferal.
+    reason: Workstation tetap untuk entri dan pemindaian; Standard membantu saat sistem pemantauan dan laporan terbuka bersamaan.
+  network_lab:
+    computer: laptop
+    tiers: [[Core i5 / Ryzen 5, 5000, 8, 256, 0], [Core i5 / Ryzen 5, 8000, 16, 512, 0]]
+    display: Full HD untuk tampilan topologi dan terminal.
+    connectivity: Ethernet atau USB-to-Ethernet, dukungan virtualisasi dan USB untuk konsol.
+    reason: Minimum untuk simulasi topologi ringan; Standard untuk beberapa VM jaringan. Gunakan 32 GB jika lab memuat banyak node.
+  virtualization:
+    tiers: [[Core i5 / Ryzen 5, 6500, 16, 512, 0], [Core i7 / Ryzen 7, 12000, 32, 1024, 0]]
+    display: Full HD; monitor tambahan membantu saat membandingkan log atau konsol.
+    connectivity: Dukungan virtualisasi perangkat keras serta Ethernet atau Wi-Fi stabil.
+    reason: Mesin virtual dan kontainer berbagi RAM serta penyimpanan host. Standard memberi ruang untuk beberapa lingkungan uji dan snapshot.
+  development:
+    tiers: [[Core i5 / Ryzen 5, 6500, 16, 512, 0], [Core i7 / Ryzen 7, 12000, 32, 1024, 0]]
+    display: Full HD untuk editor dan terminal.
+    connectivity: Wi-Fi stabil dan keluaran layar eksternal.
+    reason: Kompilasi, IDE, browser dan kontainer berjalan bersamaan. Standard mempercepat build dan memberi ruang untuk image serta cache.
+  analytics:
+    tiers: [[Core i5 / Ryzen 5, 6500, 16, 512, 0], [Core i7 / Ryzen 7, 12000, 32, 1024, 0]]
+    display: Full HD; QHD membantu meninjau tabel dan grafik berdampingan.
+    connectivity: Wi-Fi atau Ethernet stabil dan keluaran layar eksternal.
+    reason: Dataset dan kalkulasi memakai memori. Standard mengurangi tekanan RAM saat beberapa laporan atau notebook berjalan bersamaan.
+  graphics:
+    tiers: [[Core i5 / Ryzen 5, 6500, 16, 512, 0], [Core i7 / Ryzen 7, 12000, 32, 1024, 0]]
+    display: Full HD IPS; Standard mengutamakan akurasi warna dan cakupan sRGB.
+    connectivity: Keluaran layar eksternal dan port USB untuk penyimpanan atau tablet.
+    reason: Dokumen berlapis dan file RAW membutuhkan RAM serta ruang scratch. Pilih GPU dedicated jika aplikasi atau efek kerja membutuhkannya.
+  video:
+    tiers: [[Core i5 / Ryzen 5, 6500, 16, 512, 4], [Core i7 / Ryzen 7, 12000, 32, 1024, 8]]
+    display: Full HD IPS; Standard mengutamakan layar berwarna akurat untuk tinjauan.
+    connectivity: USB cepat untuk media eksternal, audio dan keluaran layar.
+    reason: Minimum ditujukan untuk proyek HD ringan. Standard memberi ruang untuk cache media, efek GPU dan proyek beresolusi lebih tinggi.
+  cad:
+    tiers: [[Core i5 / Ryzen 5, 6500, 16, 512, 0], [Core i7 / Ryzen 7, 12000, 32, 1024, 4]]
+    display: Full HD untuk gambar teknik; gunakan QHD untuk panel model dan gambar.
+    connectivity: Keluaran layar eksternal dan koneksi stabil untuk berkas proyek.
+    reason: Minimum untuk gambar 2D atau model ringan. Standard menyediakan RAM dan GPU dedicated untuk model 3D atau BIM.
+  local_ml:
+    tiers: [[Core i5 / Ryzen 5, 6500, 16, 512, 6], [Core i7 / Ryzen 7, 12000, 32, 1024, 12]]
+    display: Full HD atau QHD untuk pengembangan dan tinjauan hasil.
+    connectivity: Ethernet atau Wi-Fi stabil dan USB cepat untuk aset.
+    reason: GPU dan VRAM ditujukan untuk komputasi 3D lokal skala kecil. Sesuaikan driver, dukungan aplikasi dan VRAM dengan proyek.
+
+# Perangkat: [kategori katalog, kueri produk, istilah fungsi alternatif (;), alasan, prioritas opsional].
+devices:
+  monitor: [monitor, monitor komputer ips, '', Memperluas area kerja untuk melihat beberapa dokumen atau aplikasi bersamaan.]
+  color_monitor: [monitor, monitor ips srgb, ips; srgb; adobe rgb; dci p3, Periksa cakupan gamut dan kalibrasi untuk penilaian warna., 110]
+  external_ssd: [ssd, ssd eksternal portable, external; eksternal; portable; portabel, Memindahkan berkas proyek atau menyimpan cadangan yang diizinkan.]
+  lan_test: [network_tools, lan tester rj45, tester, Membantu memeriksa kontinuitas dan susunan kabel Ethernet.]
+  toolkit: [network_tools, toolkit jaringan rj45, toolkit; tool kit; crimping; krimping, Membantu pemasangan atau perbaikan kabel dan konektor.]
+  ethernet: [network, usb ethernet adapter, adapter; usb to rj45; lan card, Menambah koneksi kabel ketika port Ethernet bawaan tidak tersedia.]
+  console: [console_adapter, usb serial console cable, '', Memberi akses konsol pada perangkat jaringan dengan port yang sesuai.]
+  router: [network, router jaringan, router, Menguji routing saat lingkungan lab atau tugas lapangan memerlukan perangkat fisik.]
+  switch: [network, managed switch vlan, managed switch; smart switch; vlan, Menguji VLAN pada switch yang benar-benar mendukung pengelolaan.]
+  ups: [ups, ups komputer server, '', Mendukung shutdown teratur saat daya terputus; kapasitas mengikuti beban.]
+  security_key: [security_key, fido2 security key, '', Mendukung autentikasi sesuai kebijakan identitas organisasi.]
+  smartphone: [smartphone, smartphone kerja, '', Mendukung komunikasi dan akses aplikasi kerja saat berpindah lokasi.]
+  headset: [headset, headset usb mikrofon, headset; microphone; mikrofon; mic, Mendukung panggilan dan rapat dengan suara dua arah.]
+  powerbank: [powerbank, power bank usb c, '', Menambah daya saat bekerja di lapangan.]
+  barcode: [barcode_scanner, barcode scanner usb, '', Mempercepat pencatatan produk atau sampel dengan pemindaian label.]
+  label_printer: [label_printer, printer label thermal, '', Mencetak identitas barang dan lokasi sesuai format sistem.]
+  receipt: [receipt_printer, printer struk thermal, '', Mencetak bukti transaksi jika alur operasional memerlukannya.]
+  scanner: [document_scanner, document scanner, '', Mendigitalkan dokumen sesuai kebijakan pengarsipan.]
+  keyboard: [keyboard, keyboard full size numpad, numpad; full size; numeric, Mempercepat pengetikan dan entri angka berulang.]
+  webcam: [webcam, webcam full hd, '', 'Mendukung wawancara, presentasi atau pengajaran daring.']
+  pen_tablet: [pen_tablet, drawing pen tablet, '', Membantu masukan presisi untuk menggambar dan retouching.]
+  audio: [headset, headphone audio monitoring, headphone; headset, Membantu meninjau dialog dan detail audio.]
+
+# role | workload | tugas | skill (;) | aplikasi (;) | alias (;) | perangkat tambahan (;)
+categories:
+  information_technology:
+    name: Information Technology
+    roles: |
+      IT Support|office|Mendiagnosis dan memulihkan komputer serta jaringan pengguna|Troubleshooting; Helpdesk; Ethernet|ServiceNow; Microsoft Intune|Teknisi IT; IT Support Staff; Technical Support|lan_test; toolkit; ethernet; external_ssd
+      Helpdesk|office|Menangani tiket dukungan dan eskalasi pengguna|Ticketing; Remote support|Freshservice; Quick Assist|Help Desk; Service Desk Analyst|headset
+      Network Engineer|network_lab|Merancang jaringan, menguji konfigurasi dan melakukan troubleshooting|Routing; Switching; VLAN; TCP/IP|Cisco Packet Tracer; GNS3; Wireshark|Network Administrator; Teknisi Jaringan; Network Specialist|lan_test; console; router; switch
+      System Administrator|virtualization|Mengelola server, identitas dan sistem cadangan|Virtualization; Linux; Backup|Proxmox; Windows Admin Center; Veeam|Sysadmin; Systems Administrator|external_ssd; monitor; ups
+      Software Developer|development|Menulis, menguji dan memelihara kode aplikasi|Programming; Git; Unit testing|Visual Studio Code; Docker; Git|Software Engineer; Programmer; Application Developer|monitor
+      Web Developer|development|Membangun dan menguji aplikasi web di beberapa lingkungan|JavaScript; HTML; CSS|Visual Studio Code; Docker; Chrome DevTools|Frontend Developer; Backend Developer; Full Stack Developer; Laravel Developer|monitor
+      Mobile Developer|virtualization|Menguji aplikasi dan build melalui emulator perangkat|Mobile development; UI testing|Android Studio; Xcode|Android Developer; iOS Developer; Flutter Developer|smartphone
+      DevOps Engineer|virtualization|Membangun pipeline dan mereplikasi lingkungan deployment|CI/CD; Containers; Infrastructure as code|Docker; Kubernetes; Terraform|Site Reliability Engineer; SRE; Platform Engineer|monitor
+      Cybersecurity Analyst|virtualization|Menganalisis log keamanan dan menyelidiki insiden di lingkungan terisolasi|Incident response; Log analysis; Network monitoring|Splunk; Wireshark; Microsoft Sentinel|Security Analyst; SOC Analyst; Information Security Analyst|security_key; ethernet; external_ssd; monitor
+      Database Administrator|virtualization|Menjaga performa, backup dan pemulihan basis data|SQL; Backup; Database tuning|PostgreSQL; SQL Server Management Studio|DBA; Database Engineer|external_ssd; monitor
+      Data Analyst|analytics|Membersihkan, menganalisis dan memvisualisasikan data bisnis|SQL; Statistics; Reporting|Excel; Power BI; pandas|Analis Data; BI Analyst; Business Intelligence Analyst|monitor
+      AI Engineer|local_ml|Membangun model dan menguji inferensi lokal dalam skala kecil|Python; Machine learning; Model evaluation|PyTorch; Jupyter|Machine Learning Engineer; ML Engineer|monitor
+      QA Engineer|development|Menguji fungsi aplikasi dan menjalankan test otomatis|Test automation; API testing|Playwright; Postman; Jira|Software Tester; QA Automation Engineer; Software QA|monitor
+  sales:
+    name: Sales & Business Development
+    roles: |
+      Sales Executive|mobile_office|Melakukan presentasi, mencatat prospek di CRM dan membuat laporan penjualan|Negotiation; CRM; Presentations|Salesforce; Excel; PowerPoint|Sales Eksekutif; Eksekutif Penjualan|smartphone; headset; powerbank
+      Sales Representative|mobile_office|Mencatat kunjungan dan menindaklanjuti prospek di lapangan|Prospecting; CRM; Reporting|HubSpot; Google Sheets|Sales Rep; Tenaga Penjualan|smartphone; powerbank
+      Account Executive|mobile_office|Mengelola prospek, proposal dan demo untuk akun pelanggan|CRM; Discovery; Presentation|Salesforce; Google Meet|AE|headset; smartphone
+      Account Manager|office|Menjaga hubungan klien dan memantau perpanjangan kontrak|Account management; Reporting|HubSpot; Excel|Key Account Manager|headset; monitor
+      Business Development|office|Mencari kemitraan dan menyusun analisis pasar|Partnership development; Market research|HubSpot; PowerPoint|Business Development Executive; Business Development Manager; BD Manager|headset
+      Sales Manager|lead_office|Meninjau pipeline penjualan dan dashboard tim sambil menjalankan rapat|Forecasting; CRM; Team management|Salesforce; Excel; Teams|Manajer Penjualan; Head of Sales|monitor; headset
+      Retail Sales|office|Memproses transaksi dan mengecek stok di toko|Point of sale; Product knowledge|POS; Inventory system|Retail Sales Associate; Pramuniaga|barcode; receipt
+      Telesales|office|Menghubungi prospek melalui softphone dan mencatat hasil panggilan|Cold calling; CRM|CloudTalk; Salesforce|Telemarketing; Telemarketer|headset
+      Customer Acquisition|office|Melacak prospek baru dan mengevaluasi konversi|Lead generation; Conversion analysis|HubSpot; Google Sheets|Acquisition Specialist|headset
+  marketing:
+    name: Marketing & Digital Marketing
+    roles: |
+      Digital Marketer|office|Mengelola kampanye dan membaca laporan iklan berbasis web|Campaign management; Web analytics|Google Ads; Google Analytics; Meta Ads Manager|Digital Marketing Specialist; Digital Marketing|monitor
+      SEO Specialist|lead_office|Mengaudit situs dan memproses hasil crawl|SEO; Keyword research|Google Search Console; Screaming Frog|SEO Analyst|monitor
+      SEM Specialist|office|Mengatur bidding iklan dan memantau konversi|Paid search; A/B testing|Google Ads; Looker Studio|PPC Specialist; Paid Search Specialist|monitor
+      Social Media Specialist|office|Menjadwalkan konten dan memantau interaksi media sosial|Social media management; Copywriting|Meta Business Suite; Canva|Social Media Officer; Admin Sosial Media|smartphone
+      Content Strategist|office|Membuat kalender editorial dan mengukur performa konten|Editorial planning; Content analysis|Notion; Google Analytics|Content Planner; Content Strategy Specialist|
+      Marketing Analyst|analytics|Membuat laporan atribusi dan segmentasi kampanye|Analytics; SQL; Attribution|Power BI; Excel; Google Analytics|Marketing Data Analyst|monitor
+      Brand Manager|lead_office|Mengelola materi merek, presentasi dan koordinasi agensi|Brand strategy; Budgeting|PowerPoint; Excel; Asana||monitor
+      Marketing Manager|lead_office|Meninjau KPI dan anggaran beberapa kanal pemasaran|Planning; Performance reporting|Looker Studio; Excel; Asana|Manajer Pemasaran|monitor
+      KOL Specialist|office|Mengelola daftar kreator dan melacak performa kolaborasi|Influencer outreach; Campaign tracking|Google Sheets; TikTok Creator Marketplace|Influencer Marketing Specialist|smartphone
+  administration:
+    name: Administration & Office
+    roles: |
+      Admin Staff|office|Mencatat transaksi kantor dan mengelola dokumen harian|Data entry; Filing|Excel; Word|Staff Administrasi; Staf Administrasi; Administration Staff; Staff Admin|scanner
+      Data Entry|office|Memvalidasi dan memasukkan catatan ke sistem organisasi|Data validation; Typing|Excel; Google Sheets|Data Entry Operator; Data Entry Clerk|keyboard
+      Secretary|office|Menyiapkan surat, agenda dan notulen|Scheduling; Correspondence|Outlook; Word|Sekretaris|scanner
+      Personal Assistant|mobile_office|Mengatur jadwal, perjalanan dan komunikasi harian|Calendar management; Coordination|Outlook; Google Calendar|Asisten Pribadi|smartphone
+      Executive Assistant|office|Menyiapkan agenda eksekutif dan koordinasi rapat|Scheduling; Confidential document handling|Outlook; PowerPoint; Teams|Asisten Eksekutif|headset
+      Office Manager|lead_office|Mengatur pengadaan kantor dan laporan operasional|Office operations; Purchasing|Excel; Microsoft 365||monitor
+      Document Controller|office|Melacak versi dokumen, persetujuan dan arsip|Document control; Version control|SharePoint; Adobe Acrobat||scanner
+      Receptionist|office|Mengelola pengunjung, panggilan dan reservasi ruang|Reception; Scheduling|Outlook; Visitor management system|Resepsionis|headset
+  finance:
+    name: Finance & Accounting
+    roles: |
+      Accountant|office|Mengelola pembukuan, rekonsiliasi dan penutupan buku|Accounting; Reconciliation; Spreadsheets|Excel; Accurate; QuickBooks|Akuntan; Accounting Staff|monitor; scanner; external_ssd
+      Finance Staff|office|Mencatat penerimaan dan pengeluaran serta menyiapkan laporan|Financial reporting; Budget tracking|Excel; SAP Business One|Staf Keuangan; Staff Keuangan|monitor
+      Financial Analyst|analytics|Mengembangkan model proyeksi dan analisis skenario|Financial modeling; Forecasting|Excel; Power BI|Analis Keuangan|monitor
+      Auditor|mobile_office|Memeriksa bukti transaksi dan menyusun dokumentasi audit|Audit sampling; Control testing|Excel; CaseWare|Internal Auditor; External Auditor|scanner
+      Tax Specialist|office|Merekonsiliasi dokumen pajak dan mengelola pelaporan|Tax compliance; Reconciliation|Coretax; Excel|Tax Officer; Staf Pajak|scanner
+      Payroll Officer|office|Memproses payroll dan memvalidasi data penggajian|Payroll; Data privacy|Excel; Payroll system|Payroll Specialist|security_key
+      Accounts Payable|office|Memeriksa tagihan, pembelian dan pembayaran|Invoice matching; Accounting|SAP Business One; Excel|AP Officer|scanner
+      Accounts Receivable|office|Mencatat piutang dan memantau pembayaran pelanggan|Collections; Reconciliation|SAP Business One; Excel|AR Officer|monitor
+      Finance Manager|lead_office|Memantau cash flow, anggaran dan pelaporan keuangan|Budgeting; Cash flow management|Excel; Power BI|Manajer Keuangan|monitor
+  human_resources:
+    name: Human Resources
+    roles: |
+      HR Staff|office|Mengelola dokumen, cuti dan data administrasi karyawan|HR administration; Recordkeeping|HRIS; Excel|HR Admin; Staff HRD; Staf HRD; HRD Staff|scanner
+      Recruiter|office|Menyeleksi kandidat dan menjalankan wawancara daring|Interviewing; Applicant screening|Workable; Teams|Recruitment Officer|headset; webcam
+      Talent Acquisition|office|Mengelola sourcing dan pipeline kandidat|Sourcing; Applicant tracking|LinkedIn Recruiter; Greenhouse|Talent Acquisition Specialist; Talent Acquisition Partner|headset
+      HR Generalist|office|Menangani onboarding, hubungan karyawan dan laporan HR|Onboarding; Employee relations|HRIS; Excel||scanner
+      HR Business Partner|lead_office|Menganalisis kebutuhan tenaga kerja bersama unit bisnis|Workforce planning; Change management|Workday; Excel|HRBP|monitor
+      Training Specialist|office|Mengelola materi pelatihan dan pelaksanaan kelas daring|Training design; Facilitation|Moodle; PowerPoint; Zoom|Learning and Development Specialist; L&D Specialist|headset; webcam
+      Compensation & Benefits|lead_office|Menganalisis penggajian dan paket tunjangan|Compensation analysis; Data privacy|Excel; Workday|Compensation and Benefits; C&B Specialist|monitor; security_key
+      HR Manager|lead_office|Memantau laporan tenaga kerja dan memimpin fungsi HR|HR strategy; Workforce planning|Workday; Excel|Manajer HRD|monitor
+  creative:
+    name: Design & Creative
+    roles: |
+      Graphic Designer|graphics|Mengolah aset raster dan vektor serta memeriksa warna|Graphic design; Typography; Color management|Photoshop; Illustrator|Desainer Grafis; Desain Grafis|pen_tablet; color_monitor; external_ssd
+      UI/UX Designer|lead_office|Membuat prototipe dan memeriksa desain antarmuka|Prototyping; User research|Figma; FigJam|UI Designer; UX Designer; Product Designer|color_monitor
+      Illustrator|graphics|Menggambar aset digital beresolusi tinggi|Drawing; Illustration; Color management|Krita; Clip Studio Paint|Ilustrator|pen_tablet; color_monitor
+      Photographer|graphics|Menyeleksi foto dan mengolah file RAW|Photography; RAW editing|Lightroom; Capture One|Fotografer|color_monitor; external_ssd
+      Videographer|video|Mengelola rekaman dan memeriksa hasil pengambilan gambar|Video capture; Media management|Premiere Pro; DaVinci Resolve|Videografer|external_ssd; audio
+      Video Editor|video|Mengedit footage, meninjau efek dan mengekspor video|Video editing; Color grading; Audio editing|Premiere Pro; DaVinci Resolve|Editor Video|external_ssd; color_monitor; audio
+      Motion Designer|video|Membuat komposisi bergerak dan meninjau pratinjau efek|Motion graphics; Compositing|After Effects; Blender|Motion Graphic Designer; Motion Graphics Designer|external_ssd; color_monitor
+      Animator|local_ml|Membuat animasi dan pratinjau adegan 3D lokal|Animation; 3D rendering|Blender; Maya|3D Animator|pen_tablet; color_monitor
+      Art Director|graphics|Meninjau aset kreatif dan menyampaikan arahan visual|Art direction; Creative review|Photoshop; Figma||color_monitor
+  engineering:
+    name: Engineering & Technical
+    roles: |
+      Mechanical Engineer|cad|Memodelkan komponen dan meninjau perakitan|CAD; Engineering drawing|SolidWorks; AutoCAD|Insinyur Mekanik|monitor
+      Electrical Engineer|development|Menyusun skema dan simulasi rangkaian|Circuit design; Simulation|KiCad; MATLAB|Insinyur Elektro|monitor
+      Civil Engineer|cad|Meninjau gambar teknik, model BIM dan koordinasi proyek|Civil design; CAD; BIM|AutoCAD; Revit; Civil 3D|Insinyur Sipil; Teknik Sipil|monitor
+      Industrial Engineer|analytics|Menganalisis kapasitas, waktu siklus dan tata letak|Process optimization; Statistics|Excel; Minitab|Insinyur Industri|monitor
+      CAD Designer|cad|Membuat gambar kerja dan meninjau model 3D|CAD; 3D modeling|AutoCAD; SolidWorks|CAD Drafter; Drafter|monitor
+      Project Engineer|lead_office|Mengkoordinasikan gambar dan jadwal proyek teknik|Technical coordination; Scheduling|Microsoft Project; Bluebeam||monitor
+      Maintenance Engineer|mobile_office|Memeriksa aset dan mencatat pemeliharaan di lapangan|Troubleshooting; Preventive maintenance|CMMS; Excel|Teknisi Maintenance|smartphone
+      Automation Engineer|virtualization|Mengembangkan dan menguji logika PLC secara lokal|PLC; SCADA; Industrial networks|TIA Portal; Factory I/O||ethernet; monitor
+  logistics:
+    name: Logistics, Supply Chain & Procurement
+    roles: |
+      Logistics Staff|office|Mencatat status pengiriman dan menyiapkan dokumen logistik|Shipment tracking; Documentation|Excel; TMS|Staf Logistik|barcode; label_printer
+      Warehouse Staff|warehouse|Memindai barang masuk dan mencetak label untuk penyimpanan|Inventory; Barcode scanning; Receiving|WMS; Excel|Admin Gudang; Warehouse Operator; Staf Gudang|barcode; label_printer
+      Supply Chain Analyst|analytics|Menganalisis lead time, persediaan dan permintaan|Forecasting; Inventory analysis|Excel; Power BI; SAP IBP||monitor
+      Procurement Officer|office|Mengelola tender, vendor dan purchase order|Supplier management; Negotiation|SAP Ariba; Excel|Procurement Staff; Staf Pengadaan|scanner
+      Purchasing Staff|office|Menerbitkan purchase order dan melacak penerimaan barang|Purchasing; Order tracking|Excel; SAP Business One|Purchasing Officer|scanner
+      Inventory Controller|office|Merekonsiliasi stok fisik dan catatan WMS|Cycle counting; Reconciliation|WMS; Excel|Inventory Control Staff|barcode
+      Dispatcher|office|Menjadwalkan armada dan memantau perubahan rute|Dispatch; Fleet coordination|TMS; Fleet tracking software||headset; monitor
+      Warehouse Manager|lead_office|Memantau akurasi stok, kapasitas dan produktivitas gudang|Warehouse management; KPI reporting|WMS; Excel||monitor; barcode
+  operations:
+    name: Manufacturing & Operations
+    roles: |
+      Production Operator|warehouse|Mencatat keluaran produksi dan memindai batch di stasiun kerja|Batch tracking; Work instructions|MES; Excel|Operator Produksi|barcode
+      Production Planner|lead_office|Menyusun jadwal produksi dan memeriksa ketersediaan bahan|MRP; Scheduling|SAP PP; Excel||monitor
+      Quality Control|office|Mencatat hasil inspeksi dan melacak penyimpangan|Inspection; Sampling|Excel; QMS|QC Inspector; Quality Control Inspector|barcode
+      Quality Assurance|office|Meninjau prosedur mutu dan menindaklanjuti temuan|Quality management; CAPA|QMS; SharePoint|QA Officer; Quality Assurance Specialist|scanner
+      Process Engineer|analytics|Menganalisis proses, variasi dan kapasitas produksi|Process engineering; SPC|Minitab; Excel||monitor
+      Production Supervisor|lead_office|Memonitor target lini dan catatan shift|Shift management; Production reporting|MES; Excel||monitor
+      Operations Manager|lead_office|Memantau indikator operasional dan alokasi sumber daya|Operations planning; KPI reporting|Power BI; Excel|Manajer Operasional|monitor
+  customer_service:
+    name: Customer Service & Hospitality
+    roles: |
+      Customer Service|office|Merespons permintaan pelanggan melalui tiket dan panggilan|Ticketing; Customer communication|Zendesk; Microsoft Teams|Customer Service Representative; CS Staff; Layanan Pelanggan|headset
+      Call Center Agent|office|Menangani panggilan dan mencatat penyelesaian di CRM|Call handling; CRM|Genesys Cloud CX; Zendesk|Contact Center Agent; Call Centre Agent|headset; monitor
+      Customer Success|office|Mengelola onboarding pelanggan dan memantau adopsi|Customer onboarding; Account health|Gainsight; Salesforce|Customer Success Manager|headset; webcam
+      Front Office|office|Mengelola check-in, pembayaran dan reservasi|Reservations; Guest service|Opera PMS; POS|Front Desk Agent; Front Office Staff|receipt
+      Hotel Staff|office|Memeriksa reservasi dan memperbarui status layanan hotel|Hotel operations; Reservations|Opera PMS; Excel|Staf Hotel|
+      Guest Relations|mobile_office|Mengelola permintaan tamu dan koordinasi antarbagian|Guest communication; Issue resolution|Opera PMS; Outlook|Guest Relations Officer|smartphone
+      Restaurant Supervisor|office|Mengawasi transaksi dan jadwal tim restoran|POS; Shift management|Restaurant POS; Excel||receipt
+      Service Manager|lead_office|Memonitor kualitas layanan dan beban tim|Service operations; SLA reporting|Zendesk; Excel||monitor
+  education:
+    name: Education & Training
+    roles: |
+      Teacher|office|Menyusun materi dan menjalankan kelas tatap muka atau daring|Lesson planning; Assessment|Google Classroom; PowerPoint|Guru|webcam; headset
+      Lecturer|lead_office|Menyiapkan perkuliahan dan mengelola referensi serta penilaian|Teaching; Academic writing|Moodle; Zotero; PowerPoint|Dosen|webcam
+      Tutor|office|Memberikan pendampingan dan membagikan materi latihan|Tutoring; Online facilitation|Zoom; Google Docs||headset; webcam
+      Trainer|office|Memandu sesi pelatihan dan mendemonstrasikan materi|Facilitation; Demo delivery|PowerPoint; Teams||headset; webcam
+      Instructional Designer|graphics|Membuat modul e-learning dan aset multimedia|Instructional design; Content authoring|Articulate Storyline; Canva||monitor; audio
+      Academic Staff|office|Mengelola jadwal, arsip dan data akademik|Academic administration; Records management|SIAKAD; Excel|Staf Akademik|scanner
+      Education Coordinator|lead_office|Mengkoordinasikan kelas, instruktur dan laporan program|Scheduling; Program coordination|Google Sheets; Moodle||monitor
+  healthcare:
+    name: Healthcare
+    roles: |
+      Doctor|office|Mengisi rekam medis dan menjalankan konsultasi melalui sistem institusi|Clinical documentation; Teleconsultation|EHR; Telemedicine platform|Dokter|webcam
+      Nurse|warehouse|Mendokumentasikan perawatan di workstation institusi|Clinical documentation; Workflow coordination|EHR; Nursing information system|Perawat|
+      Pharmacist|warehouse|Mencatat penyerahan resep dan ketersediaan stok farmasi|Inventory; Prescription workflow|Pharmacy information system; Excel|Apoteker|barcode; label_printer
+      Medical Laboratory Staff|warehouse|Mendaftarkan sampel dan memasukkan hasil pemeriksaan ke sistem|Sample tracking; Recordkeeping|LIS; Excel|Analis Laboratorium Medis; Laboratory Technician|barcode; label_printer
+      Radiographer|lead_office|Mengelola daftar pemeriksaan dan transfer berkas pencitraan|Radiology workflow; DICOM|RIS; PACS||monitor
+      Medical Administrator|office|Mengelola pendaftaran, jadwal dan dokumen pasien|Scheduling; Health records administration|EHR; Excel|Admin Klinik; Medical Admin|scanner
+      Healthcare Data Analyst|analytics|Menganalisis indikator layanan pada dataset yang diizinkan|SQL; Health reporting; Data privacy|Power BI; Excel||monitor
+  legal:
+    name: Legal & Compliance
+    roles: |
+      Legal Staff|office|Menyiapkan dokumen, memeriksa klausul dan mengarsipkan berkas|Legal drafting; Document review|Word; Adobe Acrobat|Staf Legal; Staff Legal|scanner
+      Lawyer|mobile_office|Menelaah dokumen dan menjalankan rapat klien|Legal research; Drafting|Word; Westlaw; Teams|Pengacara; Advokat|headset
+      Paralegal|office|Menyiapkan arsip perkara dan membantu riset dokumen|Case management; Legal research|Word; Adobe Acrobat||scanner
+      Compliance Officer|lead_office|Memantau kontrol dan mendokumentasikan kepatuhan|Compliance monitoring; Risk assessment|GRC platform; Excel|Compliance Analyst|monitor; security_key
+      Risk Analyst|analytics|Mengolah skenario dan membuat laporan risiko|Risk modeling; Statistics|Excel; Power BI|Analis Risiko|monitor
+      Legal Secretary|office|Menyiapkan jadwal, surat dan berkas legal|Correspondence; Filing|Outlook; Word||scanner
+      Contract Specialist|office|Mengelola perubahan kontrak dan proses persetujuan|Contract review; Version control|DocuSign CLM; Word|Contract Administrator|monitor
+  management:
+    name: Management & Business Operations
+    roles: |
+      Business Analyst|lead_office|Memetakan proses, mengolah data dan mendokumentasikan kebutuhan|Requirements analysis; Process mapping; SQL|Excel; Power BI; Visio|Analis Bisnis; IT Business Analyst|monitor
+      Project Manager|lead_office|Mengelola jadwal, anggaran dan status proyek|Project planning; Risk management|Microsoft Project; Jira; Teams|Manajer Proyek|monitor; headset
+      Product Manager|lead_office|Menyusun prioritas roadmap dan menganalisis penggunaan produk|Product strategy; Analytics|Jira; Figma; Amplitude||monitor
+      Management Trainee|office|Menyusun laporan rotasi dan presentasi kegiatan|Reporting; Presentation|Excel; PowerPoint||
+      Operations Analyst|analytics|Mengukur kinerja proses dan memvisualisasikan anomali|Data analysis; Process improvement|SQL client; Power BI; Excel||monitor
+      Strategy Analyst|analytics|Menilai skenario pasar dan menyusun rekomendasi bisnis|Market research; Strategic analysis|Excel; PowerPoint; Power BI||monitor
+      General Manager|lead_office|Memeriksa kinerja unit dan memimpin rapat lintas fungsi|Strategic planning; Financial reporting|Power BI; Teams; Excel|Manajer Umum|monitor; headset

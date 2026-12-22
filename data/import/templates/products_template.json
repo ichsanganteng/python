@@ -1,0 +1,18 @@
+{
+  "products": [
+    {
+      "product_name": "Samsung Portable SSD T7 1TB USB 3.2",
+      "source_product_id": "MU-PC1T0T",
+      "marketplace": "Toko Contoh Komputer",
+      "category": "ssd",
+      "brand": "Samsung",
+      "price": "Rp 1.650.000",
+      "currency": "IDR",
+      "description": "SSD eksternal portabel untuk penyimpanan aset kerja.",
+      "specifications": {"Kapasitas": "1 TB", "Antarmuka": "USB 3.2 Gen 2"},
+      "product_url": "https://toko-contoh.id/produk/samsung-t7-1tb",
+      "image_url": "https://toko-contoh.id/gambar/samsung-t7.jpg",
+      "scraped_at": "2026-12-20T10:10:00+07:00"
+    }
+  ]
+}

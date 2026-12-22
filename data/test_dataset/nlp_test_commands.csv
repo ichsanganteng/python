@@ -1,0 +1,76 @@
+id,text,intent,job_title,city,province,skills,education_level,experience_level,years_of_experience,employment_type,work_mode,minimum_salary,maximum_salary,currency,note
+N001,Carikan saya lowongan DevOps Engineer di Jakarta dengan skill Docker dan Kubernetes.,search_job,DevOps Engineer,Jakarta,DKI Jakarta,Docker;Kubernetes,,,,,,,,,contoh spesifikasi
+N002,Saya fresh graduate yang mencari pekerjaan sebagai Software Engineer di Bandung.,search_job,Software Engineer,Bandung,Jawa Barat,,,Fresh graduate,,,,,,,contoh spesifikasi
+N003,Cari pekerjaan Data Analyst remote dengan gaji minimal lima juta rupiah.,search_job,Data Analyst,,,,,,,,Remote,5000000,,IDR,gaji kata
+N004,Carikan saya lowongan kerja IT Support di Jakarta Selatan.,search_job,IT Support,Jakarta Selatan,DKI Jakarta,,,,,,,,,,singkatan tidak dipakai
+N005,Cari pekerjaan DevOps Engineer di Jabodetabek.,search_job,DevOps Engineer,,,,,,,,,,,,wilayah agregat
+N006,"Saya fresh graduate, cari pekerjaan programmer di Bandung.",search_job,Programmer,Bandung,Jawa Barat,,,Fresh graduate,,,,,,,
+N007,Carikan lowongan Laravel Developer dengan gaji minimal delapan juta.,search_job,Laravel Developer,,,,,,,,,8000000,,IDR,
+N008,Cari pekerjaan remote untuk Backend Developer.,search_job,Backend Developer,,,,,,,,Remote,,,,
+N009,Carikan pekerjaan freelance sebagai UI UX Designer.,search_job,UI/UX Designer,,,,,,,Freelance,,,,,
+N010,Cari pekerjaan Network Engineer di Surabaya dengan pengalaman dua tahun.,search_job,Network Engineer,Surabaya,Jawa Timur,,,Junior,2,,,,,,tahun kata
+N011,Tolong carikan loker admin di Jaksel gaji 4 juta.,search_job,Staff Administrasi,Jakarta Selatan,DKI Jakarta,,,,,,,4000000,,IDR,singkatan jaksel
+N012,Ada lowongan kasir di Tangsel?,search_job,Kasir,Tangerang Selatan,Banten,,,,,,,,,,singkatan tangsel
+N013,Cari kerja guru bahasa Inggris di Jogja.,search_job,Guru,Yogyakarta,DI Yogyakarta,Bahasa Inggris,,,,,,,,,singkatan jogja
+N014,Lowongan perawat di Semarang untuk lulusan D3.,search_job,Perawat,Semarang,Jawa Tengah,,D3,,,,,,,,
+N015,Saya lulusan S1 akuntansi mencari pekerjaan accounting staff di Medan.,search_job,Accounting Staff,Medan,Sumatera Utara,Akuntansi,S1,,,,,,,,
+N016,Carikan lowongan magang data scientist di Jakarta.,search_job,Data Scientist,Jakarta,DKI Jakarta,,,,,Internship,,,,,magang = Internship
+N017,Cari pekerjaan part time barista di Denpasar.,search_job,Barista,Denpasar,Bali,,,,,Part-time,,,,,
+N018,Lowongan kontrak driver di Makassar.,search_job,Driver,Makassar,Sulawesi Selatan,,,,,Contract,,,,,
+N019,Cari pekerjaan full time customer service di Bekasi gaji 5 sampai 7 juta.,search_job,Customer Service,Bekasi,Jawa Barat,,,,,Full-time,,5000000,7000000,IDR,rentang gaji
+N020,Carikan lowongan Senior Java Developer di Jakarta dengan Spring Boot dan PostgreSQL.,search_job,Java Developer,Jakarta,DKI Jakarta,Spring Boot;PostgreSQL,,Senior,,,,,,,
+N021,Cari lowongan hybrid untuk Frontend Developer React di Bandung.,search_job,Frontend Developer,Bandung,Jawa Barat,React,,,,,Hybrid,,,,
+N022,Saya butuh pekerjaan WFH sebagai content writer.,search_job,Content Writer,,,,,,,,Remote,,,,WFH -> Remote
+N023,Cari kerja WFO sebagai staff HRD di Depok.,search_job,HR Staff,Depok,Jawa Barat,,,,,,On-site,,,,WFO -> On-site
+N024,Carikan lowongan mobile developer Flutter dengan gaji 8-12 juta per bulan.,search_job,Mobile Developer,,,Flutter,,,,,,8000000,12000000,IDR,
+N025,Cari pekerjaan machine learning engineer dengan Python dan TensorFlow di Jakarta.,search_job,Machine Learning Engineer,Jakarta,DKI Jakarta,Python;TensorFlow,,,,,,,,,
+N026,Lowongan QA engineer manual testing di Yogyakarta.,search_job,QA Engineer,Yogyakarta,DI Yogyakarta,,,,,,,,,,
+N027,Cari lowongan cyber security analyst di Jakarta Pusat.,search_job,Cyber Security Analyst,Jakarta Pusat,DKI Jakarta,,,,,,,,,,
+N028,Saya ingin pekerjaan sebagai digital marketing di Surabaya dengan skill SEO dan Google Ads.,search_job,Digital Marketing,Surabaya,Jawa Timur,SEO;Google Ads,,,,,,,,,
+N029,Carikan pekerjaan sales executive di Palembang gaji UMR.,search_job,Sales Executive,Palembang,Sumatera Selatan,,,,,,,,,IDR,UMR tanpa nominal
+N030,Cari lowongan operator produksi di Karawang lulusan SMK.,search_job,Operator Produksi,Karawang,Jawa Barat,,SMK,,,,,,,,
+N031,Lowongan teknisi jaringan di Balikpapan dengan sertifikasi CCNA.,search_job,Network Engineer,Balikpapan,Kalimantan Timur,CCNA,,,,,,,,,
+N032,Cari pekerjaan graphic designer freelance remote dengan Photoshop dan Illustrator.,search_job,Graphic Designer,,,Adobe Photoshop;Adobe Illustrator,,,,Freelance,Remote,,,,
+N033,Carikan saya lowongan project manager IT di Jakarta dengan pengalaman 5 tahun.,search_job,IT Project Manager,Jakarta,DKI Jakarta,,,Mid level,5,,,,,,
+N034,Cari lowongan dosen informatika S2 di Malang.,search_job,Dosen,Malang,Jawa Timur,,S2,,,,,,,,
+N035,Lowongan apoteker di Bogor.,search_job,Apoteker,Bogor,Jawa Barat,,,,,,,,,,
+N036,Cari kerja warehouse staff di Cikarang gaji minimal 4.500.000.,search_job,Warehouse Staff,Cikarang,Jawa Barat,,,,,,,4500000,,IDR,angka dengan titik
+N037,Carikan lowongan backend developer Golang dan Docker remote gaji 15 juta.,search_job,Backend Developer,,,Go;Docker,,,,,Remote,15000000,,IDR,
+N038,Cari pekerjaan data engineer dengan SQL dan Apache Spark di Jakarta Barat.,search_job,Data Engineer,Jakarta Barat,DKI Jakarta,SQL;Apache Spark,,,,,,,,,
+N039,Saya senior .NET developer cari kerja di Tangerang.,search_job,.NET Developer,Tangerang,Banten,,,Senior,,,,,,,istilah .NET dilindungi
+N040,Carikan lowongan programmer C++ atau C# di Bandung.,search_job,Programmer,Bandung,Jawa Barat,C++;C#,,,,,,,,,istilah C++ C# dilindungi
+N041,Cari pekerjaan DevOps dengan CI/CD dan Kubernetes di Jakarta Timur.,search_job,DevOps Engineer,Jakarta Timur,DKI Jakarta,CI/CD;Kubernetes,,,,,,,,,istilah CI/CD dilindungi
+N042,Lowongan system administrator Linux di Batam.,search_job,System Administrator,Batam,Kepulauan Riau,Linux,,,,,,,,,
+N043,Cari pekerjaan kurir di Bandar Lampung.,search_job,Kurir,Bandar Lampung,Lampung,,,,,,,,,,
+N044,Carikan lowongan legal officer di Jakarta Selatan lulusan S1 hukum.,search_job,Legal Officer,Jakarta Selatan,DKI Jakarta,Hukum,S1,,,,,,,,
+N045,Cari lowongan chef di Bali.,search_job,Chef,Denpasar,Bali,,,,,,,,,,Bali dipetakan ke Denpasar (ibu kota provinsi)
+N046,Lowongan management trainee di seluruh Indonesia.,search_job,Management Trainee,,,,,,,,,,,,nationwide
+N047,Cari pekerjaan business analyst di Pontianak.,search_job,Business Analyst,Pontianak,Kalimantan Barat,,,,,,,,,,
+N048,Carikan pekerjaan android developer Kotlin junior di Semarang.,search_job,Android Developer,Semarang,Jawa Tengah,Kotlin,,Junior,,,,,,,
+N049,Cari loker resepsionis hotel di Manado.,search_job,Resepsionis,Manado,Sulawesi Utara,,,,,,,,,,
+N050,Lowongan security officer di Pekanbaru.,search_job,Security,Pekanbaru,Riau,,,,,,,,,,
+N051,Carikan pekerjaan data analyst dengan Excel dan Power BI di Jakarta gaji 6 juta.,search_job,Data Analyst,Jakarta,DKI Jakarta,Microsoft Excel;Power BI,,,,,,6000000,,IDR,
+N052,Cari pekerjaan remote software engineer dengan gaji 10K USD.,search_job,Software Engineer,,,,,,,,Remote,10000,,USD,USD bukan Rupiah
+N053,Cari pekerjaan cloud engineer AWS di Jakarta dengan pengalaman 3 tahun.,search_job,Cloud Engineer,Jakarta,DKI Jakarta,AWS,,Mid level,3,,,,,,
+N054,Saya mahasiswa tingkat akhir cari internship UI/UX designer di Jakarta.,search_job,UI/UX Designer,Jakarta,DKI Jakarta,,,,,Internship,,,,,
+N055,Carikan lowongan teller bank di Surabaya lulusan D3.,search_job,Teller,Surabaya,Jawa Timur,,D3,,,,,,,,
+N056,Cari lowongan tax staff dengan brevet di Jakarta Utara.,search_job,Tax Staff,Jakarta Utara,DKI Jakarta,Brevet Pajak,,,,,,,,,
+N057,Lowongan electrical engineer di Cilegon.,search_job,Electrical Engineer,Cilegon,Banten,,,,,,,,,,
+N058,Cari pekerjaan video editor dengan Premiere dan After Effects remote.,search_job,Video Editor,,,Adobe Premiere;After Effects,,,,,Remote,,,,
+N059,Carikan lowongan fullstack developer Node.js dan React di Jakarta gaji 9 jt.,search_job,Fullstack Developer,Jakarta,DKI Jakarta,Node.js;React,,,,,,9000000,,IDR,singkatan jt
+N060,Cari lowongan kerja marketing di Jambi.,search_job,Marketing,Jambi,Jambi,,,,,,,,,,kota = provinsi
+N061,Halo selamat pagi.,greeting,,,,,,,,,,,,,bukan pencarian
+N062,Bagaimana cara menggunakan aplikasi ini?,help,,,,,,,,,,,,,bantuan
+N063,Cari kerja.,search_job,,,,,,,,,,,,,perintah tidak lengkap
+N064,Lowongan di Bandung.,search_job,,Bandung,Jawa Barat,,,,,,,,,,tanpa posisi
+N065,Saya mau kerja dengan gaji dua belas juta.,search_job,,,,,,,,,,12000000,,IDR,tanpa posisi dan lokasi
+N066,Tes mikrofon satu dua tiga.,unknown,,,,,,,,,,,,,di luar domain
+N067,Cari pekerjaan python developer Django di Jakarta Selatan maksimal gaji 7 juta.,search_job,Python Developer,Jakarta Selatan,DKI Jakarta,Django,,,,,,,7000000,IDR,gaji maksimal
+N068,Carikan lowongan staff keuangan di Bekasi untuk lulusan SMA.,search_job,Finance Staff,Bekasi,Jawa Barat,,SMA,,,,,,,,
+N069,Cari lowongan welder di Gresik gaji 4 sampai 6 juta.,search_job,Welder,Gresik,Jawa Timur,,,,,,,4000000,6000000,IDR,
+N070,Lowongan content creator TikTok di Bandung part time.,search_job,Content Creator,Bandung,Jawa Barat,,,,,Part-time,,,,,
+N071,Carikan lowongan SOC analyst dengan SIEM di Jakarta.,search_job,SOC Analyst,Jakarta,DKI Jakarta,SIEM,,,,,,,,,
+N072,Cari pekerjaan copywriter di Yogyakarta gaji minimal Rp3.500.000.,search_job,Copywriter,Yogyakarta,DI Yogyakarta,,,,,,,3500000,,IDR,format Rp
+N073,Cari lowongan supervisor produksi di Sidoarjo pengalaman 4 tahun.,search_job,Production Supervisor,Sidoarjo,Jawa Timur,,,Mid level,4,,,,,,
+N074,Lowongan kerja barista di Jogjakarta.,search_job,Barista,Yogyakarta,DI Yogyakarta,,,,,,,,,,
+N075,Cari lowongan data entry di Jakarta untuk lulusan SMA sederajat.,search_job,Data Entry,Jakarta,DKI Jakarta,,SMA,,,,,,,,

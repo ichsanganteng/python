@@ -1,0 +1,22 @@
+# Kata kunci awal untuk membangun dataset lowongan Indonesia (satu per baris).
+# Mencakup bidang teknologi dan non-teknologi sesuai kategori aplikasi.
+programmer
+software engineer
+data analyst
+it support
+network engineer
+devops
+ui ux designer
+digital marketing
+accounting
+admin
+customer service
+sales
+guru
+perawat
+operator produksi
+driver
+kasir
+hrd
+legal
+barista

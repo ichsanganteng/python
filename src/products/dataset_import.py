@@ -1,0 +1,347 @@
+"""Impor dataset produk anggota tim (CSV/XLSX/JSON/JSONL) ke katalog SQLite melalui importer yang sudah ada.
+
+Dua fase:
+1. ``prepare_products()`` : baca file -> validasi baris (nama, URL http(s), harga numerik positif, mata uang 3 huruf,
+                            kategori dikenal, waktu ISO) -> dedup URL dalam file -> prediksi kategori -> cek identitas/URL
+                            yang sudah ada di katalog. Tidak menulis apa pun.
+2. ``commit_products()``  : snapshot SQLite sementara -> import_snapshot() (backup otomatis, normalisasi, dedup identitas +
+                            URL kanonis, upsert dalam satu transaksi BEGIN IMMEDIATE, tidak menimpa data lebih baru)
+                            -> catat riwayat impor -> laporan JSON.
+``import_products()`` menggabungkan keduanya untuk CLI (``--dry-run`` = hanya fase 1).
+"""
+from __future__ import annotations
+
+import json
+import re
+import sqlite3
+import tempfile
+from contextlib import closing
+from dataclasses import asdict, dataclass, field
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from src.config import get_path
+from src.products.categories import load_categories
+from src.products.importer import import_snapshot
+from src.products.normalization import canonical_url, parse_price_text, product_category, web_url
+from src.products.repository import open_readonly
+from src.utils.datasets import read_tabular
+from src.utils.time_utils import iso_now
+
+REQUIRED_COLUMNS = ("product_name", "product_url")
+OPTIONAL_COLUMNS = ("source_id", "source_product_id", "marketplace", "category", "brand", "price", "currency",
+                    "description", "specifications", "image_url", "scraped_at")
+SOURCE_CODE_PATTERN = re.compile(r"^[a-z0-9_ .-]{2,40}$")
+STAGING_COLUMNS = ("source_id", "source_product_id", "product_name", "marketplace", "category", "brand", "price",
+                   "currency", "description", "specifications", "product_url", "normalized_url", "image_url", "scraped_at")
+MAX_ROWS_DEFAULT = 100_000
+PREVIEW_COLUMNS = ("product_name", "predicted_category", "brand", "price", "currency", "marketplace", "source_id",
+                   "product_url", "scraped_at")
+
+
+@dataclass
+class ProductImportPlan:
+    file: str
+    source: str
+    started_at: str
+    read: int = 0
+    valid: int = 0
+    invalid: list[dict[str, Any]] = field(default_factory=list)
+    issues: list[dict] = field(default_factory=list)
+    invalid_reasons: dict[str, int] = field(default_factory=dict)
+    duplicates_in_file: int = 0
+    staged: list[dict[str, Any]] = field(default_factory=list)
+    predicted: list[str | None] = field(default_factory=list)
+    predicted_categories: dict[str, int] = field(default_factory=dict)
+    existing_identities: set[tuple[str, str]] = field(default_factory=set)
+    existing_urls: set[str] = field(default_factory=set)
+
+    @property
+    def will_insert(self) -> int:
+        return sum(1 for r in self.staged if (r["source_id"], r["source_product_id"]) not in self.existing_identities
+                   and canonical_url(r["product_url"]) not in self.existing_urls)
+
+    @property
+    def will_update(self) -> int:
+        return len(self.staged) - self.will_insert
+
+    def preview_rows(self, limit: int = 50) -> list[dict[str, Any]]:
+        rows = []
+        for record, category in list(zip(self.staged, self.predicted))[:limit]:
+            row = {col: record.get(col) for col in PREVIEW_COLUMNS if col != "predicted_category"}
+            row["predicted_category"] = category or "tanpa_kategori"
+            known = (record["source_id"], record["source_product_id"]) in self.existing_identities \
+                or canonical_url(record["product_url"]) in self.existing_urls
+            row["status"] = "sudah ada (diperbarui bila lebih baru)" if known else "baru"
+            rows.append(row)
+        return rows
+
+
+@dataclass
+class ProductImportReport:
+    file: str
+    source: str
+    dry_run: bool
+    started_at: str
+    finished_at: str = ""
+    read: int = 0
+    valid: int = 0
+    invalid: list[dict[str, Any]] = field(default_factory=list)
+    issues: list[dict] = field(default_factory=list)
+    invalid_reasons: dict[str, int] = field(default_factory=dict)
+    duplicates_in_file: int = 0
+    predicted_categories: dict[str, int] = field(default_factory=dict)
+    inserted: int = 0
+    updated: int = 0
+    unchanged: int = 0
+    duplicate_url: int = 0
+    rejected_by_normalizer: int = 0
+    skipped_existing: int = 0
+    without_category: int = 0
+    total_products_after: int | None = None
+    backup: str | None = None
+    report_path: str | None = None
+    status: str = "dry_run"
+    error_message: str | None = None
+    history_id: int | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+def _specifications(value: Any) -> str | None:
+    if value in (None, ""):
+        return None
+    if isinstance(value, dict):
+        return json.dumps(value, ensure_ascii=False)
+    text = str(value).strip()
+    if text.startswith("{") or text.startswith("["):
+        try:
+            json.loads(text)
+            return text
+        except json.JSONDecodeError:
+            pass
+    pairs: dict[str, str] = {}
+    for part in re.split(r"[;\n]", text):
+        if ":" in part:
+            key, item = part.split(":", 1)
+            if key.strip() and item.strip():
+                pairs[key.strip()] = item.strip()
+    return json.dumps(pairs, ensure_ascii=False) if pairs else text
+
+
+def validate_product_row(row: dict[str, Any], default_source: str) -> tuple[dict[str, Any] | None, list[str]]:
+    """Kembalikan (baris siap staging, daftar masalah). Baris bermasalah tidak diimpor."""
+    issues: list[str] = []
+    name = str(row.get("product_name") or "").strip()
+    if len(name) < 3:
+        issues.append("product_name kosong/terlalu pendek")
+    url = web_url(row.get("product_url"))
+    if url is None:
+        issues.append("product_url bukan URL http(s) yang valid")
+    price_raw = row.get("price")
+    price = None
+    if price_raw not in (None, ""):
+        price = parse_price_text(price_raw)
+        if price is None:
+            issues.append("price tidak dapat dibaca sebagai angka positif")
+    currency = str(row.get("currency") or ("IDR" if price is not None else "")).strip().upper() or None
+    if currency is not None and not re.fullmatch(r"[A-Z]{3}", currency):
+        issues.append("currency harus kode 3 huruf (IDR, USD, ...)")
+    config = load_categories()
+    category_in = str(row.get("category") or "").strip() or None
+    category = None
+    if category_in:
+        category = category_in if category_in in config.categories else config.alias_lookup(category_in)
+        if category is None:
+            issues.append(f"category '{category_in}' tidak dikenal (lihat config/product_categories.yaml)")
+    scraped_at = str(row.get("scraped_at") or "").strip() or None
+    if scraped_at:
+        try:
+            datetime.fromisoformat(scraped_at.replace("Z", "+00:00"))
+        except ValueError:
+            issues.append("scraped_at harus format ISO 8601 (contoh 2026-12-20T10:00:00+07:00)")
+    image = web_url(row.get("image_url"))
+    if row.get("image_url") not in (None, "") and image is None:
+        issues.append("image_url bukan URL http(s) yang valid")
+    source = str(row.get("source_id") or default_source).strip().lower()
+    if not SOURCE_CODE_PATTERN.fullmatch(source):
+        issues.append("source_id tidak valid (huruf kecil/angka/garis bawah, 2–40 karakter)")
+    if issues:
+        return None, issues
+    staged = {
+        "source_id": source,
+        "source_product_id": str(row.get("source_product_id") or "").strip() or canonical_url(url),
+        "product_name": name,
+        "marketplace": str(row.get("marketplace") or "").strip() or source,
+        "category": category,
+        "brand": str(row.get("brand") or "").strip() or None,
+        "price": price,
+        "currency": currency,
+        "description": str(row.get("description") or "").strip() or None,
+        "specifications": _specifications(row.get("specifications")),
+        "product_url": url,
+        "normalized_url": None,
+        "image_url": image,
+        "scraped_at": scraped_at,
+    }
+    return staged, []
+
+
+def stage_snapshot(rows: list[dict[str, Any]], path: Path) -> Path:
+    with closing(sqlite3.connect(path)) as staging, staging:
+        staging.execute(f"CREATE TABLE products ({', '.join(f'{c} TEXT' if c != 'price' else 'price REAL' for c in STAGING_COLUMNS)})")
+        staging.executemany(
+            f"INSERT INTO products VALUES ({', '.join('?' for _ in STAGING_COLUMNS)})",
+            [tuple(row[c] for c in STAGING_COLUMNS) for row in rows],
+        )
+    return path
+
+
+def _check_source(source: str) -> str:
+    source = source.strip().lower()
+    if not SOURCE_CODE_PATTERN.fullmatch(source):
+        raise ValueError("Kode sumber harus huruf kecil/angka/garis bawah, 2–40 karakter, mis. 'tokopedia' atau 'toko_kampus'.")
+    return source
+
+
+def _existing_keys(target: Path, staged: list[dict[str, Any]]) -> tuple[set[tuple[str, str]], set[str]]:
+    if not target.is_file() or not staged:
+        return set(), set()
+    identities, urls = set(), set()
+    with closing(open_readonly(target)) as conn:
+        if not conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'products'").fetchone():
+            return set(), set()
+        for start in range(0, len(staged), 400):
+            chunk = staged[start:start + 400]
+            marks = ",".join("(?, ?)" for _ in chunk)
+            params = [v for r in chunk for v in (r["source_id"], r["source_product_id"])]
+            identities.update(tuple(r) for r in conn.execute(
+                f"SELECT source_id, source_product_id FROM products WHERE (source_id, source_product_id) IN (VALUES {marks})", params))
+            canon = [canonical_url(r["product_url"]) for r in chunk]
+            urls.update(r[0] for r in conn.execute(
+                f"SELECT canonical_url FROM products WHERE canonical_url IN ({','.join('?' for _ in canon)})", canon))
+    return identities, urls
+
+
+def prepare_products(path: Path, *, source: str, target_db: Path | None = None,
+                     max_rows: int = MAX_ROWS_DEFAULT) -> ProductImportPlan:
+    """Fase 1: baca, validasi, dedup dalam file, prediksi kategori, cek katalog. Tidak menulis apa pun."""
+    source = _check_source(source)
+    plan = ProductImportPlan(file=str(path), source=source, started_at=iso_now())
+    rows = read_tabular(Path(path), max_rows=max_rows)
+    plan.read = len(rows)
+    if not rows:
+        raise ValueError("File kosong: tidak ada baris data setelah header.")
+    missing = [c for c in REQUIRED_COLUMNS if c not in rows[0]]
+    if missing:
+        raise ValueError(f"Kolom wajib tidak ada: {missing}. Kolom tersedia: {sorted(rows[0])}. Lihat docs/PRODUCT_DATA_SCHEMA.md.")
+    seen_urls: set[str] = set()
+    seen_ids: set[tuple[str, str]] = set()
+    for index, row in enumerate(rows, start=2):
+        item, issues = validate_product_row(row, source)
+        if item is None:
+            plan.invalid.append({"row": index, "product_name": row.get("product_name"), "product_url": row.get("product_url"),
+                                 "reasons": issues})
+            for issue in issues:
+                plan.invalid_reasons[issue] = plan.invalid_reasons.get(issue, 0) + 1
+            continue
+        key = canonical_url(item["product_url"])
+        identity = item["source_id"], item["source_product_id"]
+        if key in seen_urls or identity in seen_ids:
+            plan.duplicates_in_file += 1
+            plan.issues.append({"row": index, "reasons": ["URL kanonis atau ID produk duplikat dalam file."]})
+            continue
+        seen_urls.add(key)
+        seen_ids.add(identity)
+        predicted = product_category(item["product_name"], item["category"])
+        plan.predicted.append(predicted)
+        plan.predicted_categories[predicted or "tanpa_kategori"] = plan.predicted_categories.get(predicted or "tanpa_kategori", 0) + 1
+        plan.staged.append(item)
+    plan.valid = len(plan.staged)
+    target = Path(target_db or get_path("products_database"))
+    plan.existing_identities, plan.existing_urls = _existing_keys(target, plan.staged)
+    return plan
+
+
+def _report_from_plan(plan: ProductImportPlan, dry_run: bool) -> ProductImportReport:
+    return ProductImportReport(file=plan.file, source=plan.source, dry_run=dry_run, started_at=plan.started_at, read=plan.read,
+                               valid=plan.valid, invalid=plan.invalid, invalid_reasons=plan.invalid_reasons,
+                               duplicates_in_file=plan.duplicates_in_file, predicted_categories=plan.predicted_categories,
+                               issues=plan.issues)
+
+
+def _record_history(history_repo, report: ProductImportReport, channel: str) -> None:
+    if history_repo is None:
+        return
+    try:
+        report.history_id = history_repo.insert_import_history(
+            data_type="products", file_name=Path(report.file).name, source_code=report.source, channel=channel,
+            rows_read=report.read, rows_valid=report.valid, rows_invalid=len(report.invalid),
+            rows_duplicate=report.duplicates_in_file + report.duplicate_url + report.skipped_existing + report.unchanged + report.updated,
+            inserted=report.inserted, updated=report.updated, unchanged=report.unchanged,
+            skipped=report.duplicates_in_file + report.duplicate_url + report.skipped_existing + report.unchanged,
+            failed=len(report.invalid) + report.rejected_by_normalizer if report.status != "failed" else report.read - report.duplicates_in_file,
+            status=report.status, backup_path=report.backup,
+            report_path=report.report_path, message=report.error_message)
+    except Exception:
+        pass
+
+
+def commit_products(plan: ProductImportPlan, *, target_db: Path | None = None, report_dir: Path | None = None,
+                    backup_dir: Path | None = None, history_repo=None, channel: str = "cli",
+                    update_existing: bool = True) -> ProductImportReport:
+    """Fase 2: snapshot -> import_snapshot (backup + transaksi tunggal) -> riwayat -> laporan."""
+    report = _report_from_plan(plan, dry_run=False)
+    target = Path(target_db or get_path("products_database"))
+    if not plan.staged:
+        report.status, report.error_message = "failed", "Tidak ada baris valid yang dapat diimpor."
+        report.finished_at = iso_now()
+        report.report_path = _write_report(report, report_dir)
+        _record_history(history_repo, report, channel)
+        return report
+    try:
+        with tempfile.TemporaryDirectory(prefix="voicejob-product-import-") as temp_dir:
+            snapshot = stage_snapshot(plan.staged, Path(temp_dir) / "staged_products.db")
+            result = import_snapshot(snapshot, target, backup_dir=backup_dir or get_path("backup_dir"),
+                                     update_existing=update_existing)
+        report.inserted, report.updated, report.unchanged = result.inserted, result.updated, result.unchanged
+        report.duplicate_url, report.rejected_by_normalizer = result.duplicate_url, result.rejected
+        report.without_category = result.without_category
+        report.skipped_existing = result.skipped_existing
+        report.backup = str(result.backup) if result.backup else None
+        report.total_products_after = result.total
+        report.status = "success" if not (plan.invalid or result.rejected) else "partial"
+    except Exception as exc:  # import_snapshot bersifat atomik: tidak ada baris setengah tertulis
+        report.status, report.error_message = "failed", f"{exc.__class__.__name__}: {exc}"
+    report.finished_at = iso_now()
+    try:
+        report.report_path = _write_report(report, report_dir)
+    except OSError as exc:
+        report.error_message = f"{report.error_message or ''} Laporan JSON gagal ditulis: {exc}".strip()
+    _record_history(history_repo, report, channel)
+    return report
+
+
+def import_products(path: Path, *, source: str, target_db: Path | None = None, dry_run: bool = False,
+                    report_dir: Path | None = None, backup_dir: Path | None = None, history_repo=None,
+                    channel: str = "cli") -> ProductImportReport:
+    plan = prepare_products(path, source=source, target_db=target_db)
+    if dry_run:
+        report = _report_from_plan(plan, dry_run=True)
+        report.finished_at = iso_now()
+        report.report_path = _write_report(report, report_dir)
+        return report
+    return commit_products(plan, target_db=target_db, report_dir=report_dir, backup_dir=backup_dir, history_repo=history_repo,
+                           channel=channel)
+
+
+def _write_report(report: ProductImportReport, report_dir: Path | None) -> str:
+    directory = Path(report_dir) if report_dir else get_path("import_logs_dir")
+    directory.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+    suffix = "_dryrun" if report.dry_run else ""
+    path = directory / f"products_import_{stamp}{suffix}.json"
+    path.write_text(json.dumps(report.to_dict(), ensure_ascii=False, indent=2, default=str), encoding="utf-8")
+    return str(path)

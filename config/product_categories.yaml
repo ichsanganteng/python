@@ -1,0 +1,304 @@
+# Kategori produk teknologi pendukung pekerjaan (VoiceJob AI).
+#
+# Dipakai oleh:
+#   - src/products/normalization.py   : klasifikasi nama produk -> kategori (offline import & live)
+#   - src/products/recommendation.py  : validasi produk per kategori dan pengelompokan keluarga produk
+#   - src/products/keywords.py        : pembuatan kata kunci pencarian produk secara dinamis
+#   - src/products/live/plazait.py    : pemetaan kategori -> halaman katalog Plaza IT
+#
+# Menambah kategori baru: tambahkan satu blok di `categories`, lalu rujuk nama kategorinya dari
+# config/job_product_rules.yaml. Tidak perlu mengubah kode Python.
+#
+# Arti field:
+#   label         : nama tampilan di UI
+#   aliases       : nama kategori sumber (scraper/dataset) yang dipetakan ke kategori ini
+#   name_terms    : nama produk HARUS memuat salah satu istilah ini (dicocokkan pada kata, huruf kecil)
+#   exclude_terms : nama produk TIDAK BOLEH memuat istilah ini (aksesori, suku cadang, fungsi lain)
+#   families      : pengelompokan fungsi; hasil rekomendasi menampilkan maksimal satu produk per keluarga
+#   keywords      : kata kunci pencarian dasar (id = Bahasa Indonesia, en = Inggris)
+#   sources.plazait : jalur kategori katalog Plaza IT (kategori_path) yang diizinkan robots.txt
+version: 2
+
+# Istilah aksesori/suku cadang yang menggugurkan semua kategori perangkat utama.
+global_exclude:
+  - charger
+  - adaptor
+  - casing
+  - enclosure
+  - sleeve
+  - bracket
+  - mount
+  - stiker
+  - sticker
+  - skin
+  - baterai
+  - battery
+  - sparepart
+  - spare part
+  - screen protector
+  - screen replacement
+  - keyboard replacement
+  - kipas pendingin
+  - cooling pad
+  - tas laptop
+  - laptop bag
+  - ram laptop
+  - keyboard laptop
+  - keyboard notebook
+  - engsel
+  - hinge
+  - lisensi
+  - license
+  - voucher
+
+categories:
+  laptop:
+    label: Laptop
+    aliases: [laptop, notebook, laptops, notebooks, macbook, chromebook, laptop bisnis, laptop business, business laptop, laptop consumer, laptop gaming]
+    name_terms: [laptop, notebook, macbook, thinkpad, ideapad, vivobook, zenbook, pavilion, inspiron, latitude, aspire, predator, nitro, rog strix, legion, loq, tuf gaming, chromebook, thinkbook, probook, elitebook, expertbook, yoga slim, swift, travelmate]
+    exclude_terms: [capture, cctv, camera, kamera, ip cam, dvr, nvr, converter, adapter, cable, kabel, charger, cooling pad, stand laptop, tas laptop, layar laptop, led laptop, lcd laptop, sticker, skin, docking, dock, usb hub, baterai, battery, ssd upgrade, pengganti, replacement, sparepart]
+    families:
+      - {name: laptop, terms: [laptop, notebook, macbook, thinkpad, ideapad, vivobook, zenbook, legion, aspire, nitro, predator, inspiron, latitude, pavilion, probook, elitebook, thinkbook, expertbook, chromebook]}
+    keywords:
+      id: [laptop kerja, laptop bisnis]
+      en: [business laptop]
+    sources:
+      plazait: ["Komputer & Laptop/Laptop/Bisnis", "Komputer & Laptop/Laptop/Consumer"]
+
+  monitor:
+    label: Monitor
+    aliases: [monitor, monitors, monitor komputer, computer monitors, monitor display, monitor led, led monitor]
+    name_terms: [monitor, computer display, led display, ips display]
+    exclude_terms: [smoke, asap, detector, detektor, baby, bayi, camera, kamera, cam, cctv, alarm, sensor, gas, heart, jantung, tensi, blood, glucose, headrest, mobil, car, tv, televisi, arm monitor, monitor arm, stand, bracket, privacy filter, kabel, cable, splitter, kvm, gps, tracker, tracking, locator, vehicle, motorcycle, motor, access control, akses kontrol, fingerprint, rfid, biometric, biometrik, absensi, attendance, door, pintu, intercom, doorbell, patient, pasien, medis, medical]
+    families:
+      - {name: monitor, terms: [monitor, display]}
+    keywords:
+      id: [monitor komputer]
+      en: [computer monitor]
+    sources:
+      plazait: ["Periferal/Monitor"]
+
+  ssd:
+    label: SSD
+    aliases: [ssd, ssds, solid state drive, solid state drives, ssd internal, ssd eksternal, ssd external, external ssd, portable ssd]
+    name_terms: [ssd, solid state drive, nvme]
+    exclude_terms: [dvr, nvr, recorder, perekam, cctv, camera, kamera, enclosure, casing, case, adapter, converter, kabel, cable, heatsink, bracket, caddy, upgrade service, jasa]
+    families:
+      - {name: ssd eksternal, terms: [external, eksternal, portable, portabel]}
+      - {name: ssd internal, terms: [ssd, nvme, solid state]}
+    keywords:
+      id: [ssd eksternal portable, ssd nvme internal]
+      en: [external ssd, nvme ssd]
+    sources:
+      plazait: ["Penyimpanan/SSD Eksternal", "Penyimpanan/SSD Internal"]
+
+  network:
+    label: Perangkat jaringan
+    aliases: [network, networking, networking equipment, perangkat jaringan, jaringan, router, switch, network switch, access point, wifi adapter, network adapter]
+    name_terms: [router, switch, access point, wireless ap, network adapter, lan adapter, ethernet adapter, wifi adapter, wi fi adapter, usb wifi, network card, lan card, mikrotik, ubiquiti, unifi, poe injector, poe switch, mesh wifi, wifi mesh, mesh system, usb to rj45, media converter, range extender, wifi extender, wifi repeater]
+    exclude_terms: [smoke, asap, detector, detektor, alarm, sensor, baby, bayi, bulb, lampu, light, plug, socket, stop kontak, doorbell, bel pintu, lock, kunci, nintendo, saklar, paket, bundle, kartu memori, memory card, microsd, micro sd, push switch, exit switch, button switch, push button, tombol, exit button, dip switch, receiver switch, power supply, access control, akses kontrol, door, pintu, garage, gate, keypad, fingerprint, absensi, smart wall switch, smart light switch, wifi smart switch, zigbee switch, wall switch, touch switch, smart home switch, kvm, hdmi switch, mechanical switch, keyboard switch, switch keyboard, blue switch, red switch, brown switch, smartwatch, smart watch, jam tangan]
+    families:
+      - {name: switch, terms: [switch, hub]}
+      - {name: router, terms: [router, mikrotik]}
+      - {name: access point, terms: [access point, wireless ap, mesh, range extender]}
+      - {name: network adapter, terms: [network adapter, lan adapter, ethernet adapter, usb to rj45, wifi adapter, network card]}
+      - {name: media converter, terms: [media converter, poe injector]}
+    keywords:
+      id: [router jaringan kantor, switch jaringan managed, access point wifi]
+      en: [managed network switch, wifi access point]
+    sources:
+      plazait: ["Jaringan/Router", "Jaringan/Switch", "Jaringan/Access Point", "Jaringan/WiFi Adapter"]
+
+  network_tools:
+    label: Peralatan instalasi jaringan
+    aliases: [network tools, peralatan jaringan, alat jaringan, lan tester, crimping tool, kabel jaringan]
+    name_terms: [lan tester, cable tester, tester kabel, kabel tester, network tester, ethernet tester, tester rj45, rj45 tester, crimping, krimping, tang crimping, kabel utp, kabel lan, utp cable, lan cable, utp, cat6, cat 6, cat5e, cat 5e, konektor rj45, rj45 connector, rj45 pass through, keystone, punch down, network tool, toolkit jaringan, patch panel, patch cord]
+    exclude_terms: [nintendo, kabel hdmi, hdmi, usb c, lightning, charger, absensi, fingerprint, mesin, balun, paket cctv, cctv, camera, kamera, nvr, dvr, access control, akses kontrol]
+    families:
+      - {name: tester, terms: [tester]}
+      - {name: crimping, terms: [crimping, krimping, tang]}
+      - {name: kabel dan konektor, terms: [kabel, cable, cat6, cat 6, cat5e, rj45, keystone, patch]}
+      - {name: toolkit, terms: [toolkit, tool kit, tool set, punch down]}
+    keywords:
+      id: [lan tester rj45, tang crimping rj45, kabel utp cat6]
+      en: [lan cable tester, network crimping tool]
+    sources:
+      plazait: ["Jaringan/Network Tools", "Jaringan/Kabel"]
+
+  server:
+    label: Server
+    aliases: [server, rack server, tower server, servers]
+    name_terms: [server, poweredge, proliant, thinksystem, rackmount, rack mount, tower server]
+    exclude_terms: [sql server, windows server, lisensi, license, cal, ups, kabel, cable, nvr, dvr, cctv, rack kabinet, kabinet, cabinet, rail kit, fan, kipas, psu server, adapter, controller, array, raid card, raid controller, memory, ram, hdd, harddisk, hard disk, caddy, tray, rail, psu, power supply, nic, card, heatsink, access control, akses kontrol, fingerprint, absensi, attendance, face recognition, gps tracker, ftp server, web server, terminal, mesin, door, pintu, camera, kamera]
+    families:
+      - {name: server, terms: [server, poweredge, proliant, thinksystem]}
+    keywords:
+      id: [server rack perusahaan, server tower]
+      en: [rack server, tower server]
+    sources:
+      plazait: ["Komputer & Laptop/Server/Tools & Accessories"]
+
+  nas:
+    label: NAS
+    aliases: [nas, network attached storage, nas storage]
+    name_terms: [nas, synology, qnap, network attached storage]
+    exclude_terms: [nvr, dvr, cctv, hdd, harddisk, hard disk, hardisk, ironwolf, wd red, rail, bracket, kabel, cable, ram nas, memory]
+    families:
+      - {name: nas, terms: [nas, synology, qnap]}
+    keywords:
+      id: [nas storage synology, nas penyimpanan jaringan]
+      en: [nas network storage]
+    sources:
+      plazait: ["Penyimpanan/NAS"]
+
+  ups:
+    label: UPS
+    aliases: [ups, uninterruptible power supply, ups & power]
+    name_terms: [ups, uninterruptible power, uninterruptible]
+    exclude_terms: [baterai ups, battery ups, battery, baterai, kabel, cable, stabilizer, ups tools, aksesoris ups, fan, kipas, absensi, mesin, fingerprint, attendance]
+    families:
+      - {name: ups, terms: [ups, uninterruptible]}
+    keywords:
+      id: [ups server komputer]
+      en: [ups uninterruptible power supply]
+    sources:
+      plazait: ["UPS & Power/UPS"]
+
+  keyboard:
+    label: Keyboard
+    aliases: [keyboard, keyboards, mechanical keyboard, keyboard mechanical, keyboard & mouse]
+    name_terms: [keyboard]
+    exclude_terms: [keyboard laptop, keyboard notebook, keycap, keycaps, switch, sticker, skin, cover, protector, piano, musik, music, midi, ptz, cctv, controller, akses kontrol, access control, keypad, pengganti, replacement, wrist rest, stand, door lock, lock, kunci, password, smart door, pintu, door]
+    families:
+      - {name: keyboard, terms: [keyboard]}
+    keywords:
+      id: [keyboard mechanical kerja]
+      en: [mechanical keyboard]
+    sources:
+      plazait: ["Periferal/Keyboard & Mouse"]
+
+  pen_tablet:
+    label: Pen tablet
+    aliases: [pen tablet, drawing tablet, graphic tablet, tablet grafis, pen display]
+    name_terms: [pen tablet, drawing tablet, graphic tablet, graphics tablet, tablet grafis, pen display, wacom, huion, xp pen, xppen, gaomon, veikk]
+    exclude_terms: [nib, pen nib, glove, sarung tangan, cover, stand, kabel, cable, stylus saja, tip]
+    families:
+      - {name: pen tablet, terms: [pen tablet, drawing tablet, graphic tablet, tablet grafis, wacom, huion, xp pen, xppen, gaomon, veikk, pen display]}
+    keywords:
+      id: [pen tablet desain grafis]
+      en: [drawing pen tablet]
+    sources:
+      plazait: []
+
+  firewall:
+    label: Firewall appliance
+    aliases: [firewall, network firewall, firewall appliance, utm]
+    name_terms: [firewall, fortigate, fortinet, sophos xg, sophos xgs, sonicwall, palo alto, pfsense, watchguard, utm appliance, security gateway]
+    exclude_terms: [lisensi, license, renewal, subscription, langganan, windows firewall, software, kabel, cable, rack, bracket, psu, power supply, sensor, pir, zigbee, tuya, detector, detektor, motion, alarm, camera, kamera]
+    families:
+      - {name: firewall, terms: [firewall, fortigate, fortinet, sophos, sonicwall, palo alto, pfsense, watchguard, security gateway, utm]}
+    keywords:
+      id: [firewall appliance jaringan]
+      en: [firewall appliance]
+    sources:
+      plazait: []
+
+  desktop:
+    label: Komputer desktop
+    aliases: [desktop, pc desktop, komputer desktop, workstation, all in one]
+    name_terms: [desktop, desktop pc, komputer desktop, mini pc, workstation pc, all in one pc, optiplex, thinkcentre, elitedesk, prodesk]
+    exclude_terms: [laptop, notebook, charger, stand, cable, kabel, motherboard, barebone, server, ssd only, hdd only]
+    keywords: {id: [komputer desktop kerja], en: [desktop workstation pc]}
+
+  console_adapter:
+    label: Kabel konsol atau adaptor serial
+    aliases: [console adapter, console cable, serial adapter, usb to serial]
+    name_terms: [console cable, kabel console, kabel konsol, usb to serial, usb serial, usb rs232, usb to rs232, rollover cable]
+    exclude_terms: [hdmi, lightning, nintendo, playstation, xbox]
+    keywords: {en: [usb serial console cable]}
+
+  headset:
+    label: Headset atau headphone
+    aliases: [headset, headphone, headphones, earphone]
+    name_terms: [headset, headphone, headphones, earphone]
+    exclude_terms: [earpad, ear pad, replacement, stand, holder, case, cover, dongle only]
+    keywords: {id: [headset usb mikrofon], en: [usb headset microphone]}
+
+  smartphone:
+    label: Smartphone
+    aliases: [smartphone, mobile phone, handphone, ponsel]
+    name_terms: [smartphone, handphone, ponsel, iphone, samsung galaxy, google pixel, redmi note]
+    exclude_terms: [case, cover, watch, strap, holder, tablet, tab, buds, earphone, screen, lcd, adaptor, kabel]
+    keywords: {id: [smartphone kerja], en: [unlocked smartphone]}
+
+  powerbank:
+    label: Power bank
+    aliases: [powerbank, power bank, portable charger]
+    name_terms: [power bank, powerbank, portable charger]
+    exclude_terms: [solar panel, case, kabel, cable]
+    keywords: {en: [power bank usb c]}
+
+  security_key:
+    label: Kunci keamanan
+    aliases: [security key, hardware security key, fido2 key]
+    name_terms: [security key, yubikey, fido2 key, fido2 token, passkey key]
+    exclude_terms: [license, subscription, key cover, key case]
+    keywords: {en: [fido2 security key]}
+
+  barcode_scanner:
+    label: Pemindai barcode
+    aliases: [barcode scanner, barcode reader, scanner barcode]
+    name_terms: [barcode scanner, barcode reader, scanner barcode, scanner kode batang, handheld barcode scanner]
+    exclude_terms: [printer, cradle only, stand, kabel, cable, software]
+    keywords: {en: [usb barcode scanner]}
+
+  label_printer:
+    label: Printer label
+    aliases: [label printer, printer label, barcode printer]
+    name_terms: [label printer, printer label, barcode printer, printer barcode]
+    exclude_terms: [roll only, kertas, sticker roll, ribbon, labels only, print head, printhead, kabel, cable]
+    keywords: {en: [thermal label printer]}
+
+  receipt_printer:
+    label: Printer struk
+    aliases: [receipt printer, printer struk, printer kasir]
+    name_terms: [receipt printer, printer struk, printer kasir, pos printer]
+    exclude_terms: [kertas, paper roll, print head, printhead, kabel, cable]
+    keywords: {en: [thermal receipt printer]}
+
+  document_scanner:
+    label: Pemindai dokumen
+    aliases: [document scanner, scanner dokumen, printer scanner]
+    name_terms: [document scanner, scanner dokumen, flatbed scanner, printer scanner, all in one printer, multifunction printer]
+    exclude_terms: [barcode, film, slide, roller kit, toner, tinta, cartridge]
+    keywords: {en: [document scanner]}
+
+  webcam:
+    label: Webcam
+    aliases: [webcam, web camera]
+    name_terms: [webcam, web camera, conference camera]
+    exclude_terms: [cover, tripod, stand, mount, cctv, laptop replacement]
+    keywords: {en: [full hd webcam]}
+
+# Kata kunci tambahan yang diaktifkan oleh bukti pada lowongan (skill/deskripsi/kualifikasi).
+# when_terms dicocokkan pada bukti lowongan dan teks lowongan; keyword ditambahkan untuk kategori terkait.
+keyword_modifiers:
+  - {category: laptop, when_terms: [docker, kubernetes, virtualisasi, virtualization, vmware, machine learning, data science, android studio, rendering, video editing, premiere, davinci], keyword: "laptop ram 16gb ssd", language: id}
+  - {category: laptop, when_terms: [video editing, premiere, davinci, rendering, after effects, 3d], keyword: "laptop rtx editing", language: id}
+  - {category: laptop, when_terms: [field support, teknisi, lapangan, on site, onsite], keyword: "laptop bisnis tangguh", language: id}
+  - {category: monitor, when_terms: [photoshop, illustrator, figma, desain grafis, desain visual, color grading, ui ux], keyword: "monitor ips srgb", language: id}
+  - {category: monitor, when_terms: [sql, excel, power bi, tableau, dashboard, spreadsheet], keyword: "monitor 27 inch qhd", language: id}
+  - {category: network, when_terms: [mikrotik], keyword: "router mikrotik", language: id}
+  - {category: network, when_terms: [cisco, ccna, ccnp], keyword: "switch cisco managed", language: id}
+  - {category: network, when_terms: [vlan, switching], keyword: "managed switch vlan gigabit", language: en}
+  - {category: network, when_terms: [wifi, wireless, access point, hotspot], keyword: "access point wifi 6", language: id}
+  - {category: network, when_terms: [wireshark, packet, sniffing, monitor mode, pentest, penetration], keyword: "usb wifi adapter monitor mode", language: en}
+  - {category: network_tools, when_terms: [fiber optic, fiber optik, fo], keyword: "fiber optic tester", language: en}
+  - {category: ssd, when_terms: [video editing, premiere, davinci, footage, rendering], keyword: "ssd nvme 2tb", language: id}
+  - {category: ssd, when_terms: [backup, dataset, big data, data warehouse], keyword: "ssd eksternal 2tb", language: id}
+  - {category: server, when_terms: [virtualisasi, virtualization, vmware, proxmox, hyper v], keyword: "server rack xeon virtualisasi", language: id}
+  - {category: nas, when_terms: [backup, file server, shared folder], keyword: "nas 4 bay backup", language: id}
+  - {category: ups, when_terms: [server, data center], keyword: "ups online 1kva server", language: id}
+  - {category: pen_tablet, when_terms: [ilustrasi, illustration, digital painting, menggambar], keyword: "pen display drawing tablet", language: en}
+  - {category: firewall, when_terms: [fortinet, fortigate], keyword: "fortigate firewall", language: en}
+  - {category: firewall, when_terms: [vpn, remote access], keyword: "firewall vpn appliance", language: en}

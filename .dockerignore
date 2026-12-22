@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.git/
+.env
+backups/
+models/*
+!models/.gitkeep
+logs/*.log
+data/test_audio/tmp/
+data/raw/.cache/
+data/import/master/
+docs/**/*.docx
+*.zip
