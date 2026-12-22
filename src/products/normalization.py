@@ -12,7 +12,7 @@ import re
 from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-from src.products.categories import load_categories, padded, term_in, words  # noqa: F401  (words dipakai modul lain)
+from src.products.categories import CategoryConfig, load_categories, padded, term_in, words  # noqa: F401
 
 
 class _CategoryLabels(dict):
@@ -68,7 +68,7 @@ def canonical_url(url: str) -> str:
                        urlencode(sorted(query)), ""))
 
 
-def product_category(name: str, *source_categories: Any) -> str | None:
+def product_category(name: str, *source_categories: Any, config: CategoryConfig | None = None) -> str | None:
     """Tentukan kategori VoiceJob dari nama produk (utama) dan kategori sumber (cadangan).
 
     Aturan:
@@ -79,12 +79,14 @@ def product_category(name: str, *source_categories: Any) -> str | None:
     3. Bila nama tidak menyebut jenis perangkat, kategori sumber yang persis sama dengan alias dipakai,
        kecuali untuk perangkat jaringan (label sumber yang luas tidak cukup untuk memastikan jenisnya).
     """
-    config = load_categories()
+    config = config or load_categories()
     normalized = padded(name)
     if config.globally_excluded(normalized):
         return None
     matches: list[tuple[int, str]] = []
     for code, category in config.categories.items():
+        if not category.legacy:
+            continue
         positions = [normalized.find(padded(term)) for term in category.name_terms if padded(term) in normalized]
         if positions and not category.excluded(normalized):
             matches.append((min(positions), code))
@@ -186,7 +188,7 @@ def specification_lines(value: str | None) -> tuple[str, ...]:
     return (parsed,) if isinstance(parsed, str) and parsed.strip() else ()
 
 
-def normalize_product(row: dict[str, Any]) -> dict[str, Any] | None:
+def normalize_product(row: dict[str, Any], *, preclassified: bool = False) -> dict[str, Any] | None:
     name = text(row.get("product_name"))
     source_id = text(row.get("source_id"))
     marketplace = text(row.get("marketplace")) or source_id
@@ -208,8 +210,8 @@ def normalize_product(row: dict[str, Any]) -> dict[str, Any] | None:
         "source_product_id": source_key,
         "product_name": name,
         "marketplace": marketplace,
-        "category": product_category(name, row.get("subcategory"), row.get("subcategory_id"),
-                                     row.get("category"), row.get("category_id")),
+        "category": row.get("mapped_category") if preclassified else product_category(
+            name, row.get("subcategory"), row.get("subcategory_id"), row.get("category"), row.get("category_id")),
         "brand": text(row.get("brand")),
         "price": price_value(row.get("price")),
         "currency": currency if re.fullmatch(r"[A-Z]{3}", currency) else None,

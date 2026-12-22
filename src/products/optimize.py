@@ -22,6 +22,7 @@ from typing import Any
 
 from src.config import get_path
 from src.database.maintenance import backup_sqlite, products_summary
+from src.products.categories import load_categories
 from src.products.normalization import product_category
 from src.utils.time_utils import iso_now
 
@@ -78,9 +79,13 @@ def reclassify(conn: sqlite3.Connection, *, apply: bool) -> tuple[int, dict[str,
     transitions: dict[str, int] = {}
     rows = conn.execute("SELECT source_id, source_product_id, product_name, category, source_record FROM products").fetchall()
     updates = []
+    config = load_categories()
     for source_id, source_product_id, name, current, record_json in rows:
         fields = _source_fields(record_json)
-        new_category = product_category(name or "", *(fields.get(key) for key in SOURCE_CATEGORY_KEYS))
+        category = config.get(current)
+        if (category and not category.legacy) or fields.get("mapping_reason"):
+            continue
+        new_category = product_category(name or "", *(fields.get(key) for key in SOURCE_CATEGORY_KEYS), config=config)
         if new_category != current:
             changed += 1
             key = f"{current or 'tanpa_kategori'} -> {new_category or 'tanpa_kategori'}"

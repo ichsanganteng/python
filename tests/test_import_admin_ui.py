@@ -100,6 +100,28 @@ def _count_in_new_process(db: Path, table: str) -> int:
     return int(out.stdout.strip())
 
 
+def test_catalog_filters_three_levels_and_keeps_legacy_search(isolated):
+    tmp_path, _ = isolated
+    load_settings()["paths"]["live_cache_dir"] = str(tmp_path / "live_cache")
+    path = _csv(tmp_path / "product_taxonomy.csv", PRODUCT_HEADER, _laptop_rows() + [
+        ["Network Switch", "NET1", "Toko Uji", "Security & Surveillance", "Brand A", 1000, "IDR", "",
+         "https://toko.test/switch", "", "2026-12-20"],
+        ["Smart Door Lock", "LOCK1", "Toko Uji", "Security & Surveillance", "Brand A", 1000, "IDR", "",
+         "https://toko.test/lock", "", "2026-12-20"],
+    ])
+    assert import_products(path, source="tim_uji").inserted == 3
+    catalog = AppTest.from_file(str(ROOT / "app" / "pages" / "product_catalog.py"), default_timeout=180).run()
+    catalog.selectbox(key="offline_catalog_root").set_value("security_surveillance").run()
+    catalog.selectbox(key="offline_catalog_security_surveillance").set_value("security_network_cyber").run()
+    catalog.selectbox(key="offline_catalog_security_network_cyber").set_value("security_networking").run()
+    assert not catalog.exception, [error.value for error in catalog.exception]
+    rows, = [table.value for table in catalog.dataframe if "Produk" in table.value.columns]
+    assert list(rows["Produk"]) == ["Network Switch"]
+    catalog.selectbox(key="offline_catalog_root").set_value("laptop").run()
+    rows, = [table.value for table in catalog.dataframe if "Produk" in table.value.columns]
+    assert list(rows["Produk"]) == [_laptop_rows()[0][0]]
+
+
 # --------------------------------------------------------------------------------------- alur UI produk (XLSX)
 def test_ui_import_products_xlsx_preview_confirm_persist(isolated):
     tmp_path, repo = isolated

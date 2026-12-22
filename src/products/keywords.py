@@ -77,7 +77,7 @@ def generate_product_keywords(job: dict[str, Any], needs: list[NeedMatch], *, ma
         taken = 0
         for keyword, language, origin in candidates:
             key = words(keyword)
-            if not key or key in seen or not _is_specific(keyword):
+            if not key or key in seen or (not _is_specific(keyword) and (definition is None or definition.legacy)):
                 continue
             seen.add(key)
             result.append(ProductKeyword(category=category, keyword=keyword.strip(), language=language, need=need.need,

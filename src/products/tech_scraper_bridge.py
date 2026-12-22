@@ -18,7 +18,7 @@ _SELECT = (
     "product_id", "product_name", "brand", "model", "category", "subcategory",
     "price", "currency", "seller", "source_website", "source_type", "product_url",
     "image_url", "rating", "review_count", "sold_count", "availability",
-    "specifications", "scraped_at",
+    "specifications", "scraped_at", "description", "seller_name", "marketplace", "keyword_used", "attributes",
 )
 
 
@@ -41,17 +41,22 @@ def _map_row(row: dict[str, Any]) -> dict[str, Any] | None:
         "source_id": source.casefold(),
         "source_product_id": source_product_id,
         "product_name": name,
-        "marketplace": str(row.get("seller") or source).strip(),
-        "category": row.get("subcategory") or row.get("category"),
+        "marketplace": str(row.get("marketplace") or source).strip(),
+        "category": row.get("category"),
+        "subcategory": row.get("subcategory"),
         "brand": row.get("brand"),
         "price": row.get("price"),
         "currency": row.get("currency"),
-        "description": None,
+        "description": row.get("description"),
         "specifications": row.get("specifications"),
         "product_url": url or None,
         "normalized_url": None,
         "image_url": row.get("image_url"),
         "scraped_at": row.get("scraped_at"),
+        "seller_name": row.get("seller_name") or row.get("seller"),
+        "keyword_used": row.get("keyword_used"),
+        "attributes": row.get("attributes"),
+        "product_id": product_id or None,
     }
 
 
@@ -84,9 +89,10 @@ def import_tech_scraper_snapshot(
                 staging.execute("""
                     CREATE TABLE products (
                         source_id TEXT, source_product_id TEXT, product_name TEXT,
-                        marketplace TEXT, category TEXT, brand TEXT, price REAL,
+                        marketplace TEXT, category TEXT, subcategory TEXT, brand TEXT, price REAL,
                         currency TEXT, description TEXT, specifications TEXT,
-                        product_url TEXT, normalized_url TEXT, image_url TEXT, scraped_at TEXT
+                        product_url TEXT, normalized_url TEXT, image_url TEXT, scraped_at TEXT,
+                        seller_name TEXT, keyword_used TEXT, attributes TEXT, product_id TEXT
                     )
                 """)
                 batch = []
@@ -95,7 +101,7 @@ def import_tech_scraper_snapshot(
                     if mapped:
                         batch.append(tuple(mapped.values()))
                 staging.executemany(
-                    "INSERT INTO products VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", batch
+                    "INSERT INTO products VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", batch
                 )
                 staging.commit()
-            return import_snapshot(snapshot, target_db, backup_dir=backup_dir)
+            return import_snapshot(snapshot, target_db, backup_dir=backup_dir, apply_taxonomy=True)

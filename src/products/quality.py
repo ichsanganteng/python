@@ -102,7 +102,7 @@ def score_product(product: dict[str, Any], need: NeedMatch, keyword: str, job_te
                   job_description: str = "", source_quality: int = 2) -> ProductScore:
     """Skor 0–100: fungsi (40), skill (20), deskripsi (10), kelengkapan (20), kualitas sumber (10)."""
     config = load_categories()
-    definition = config.get(need.category)
+    definition = config.get(product.get("category")) or config.get(need.category)
     name = padded(product.get("product_name") or "")
     body = padded(" ".join([product.get("description") or "", *specification_lines(product.get("specifications"))]))
     full = f"{name} {body}"

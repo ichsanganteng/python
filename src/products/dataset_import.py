@@ -2,7 +2,7 @@
 
 Dua fase:
 1. ``prepare_products()`` : baca file -> validasi baris (nama, URL http(s), harga numerik positif, mata uang 3 huruf,
-                            kategori dikenal, waktu ISO) -> dedup URL dalam file -> prediksi kategori -> cek identitas/URL
+                            waktu ISO) -> pemetaan kategori -> dedup URL dalam file -> cek identitas/URL
                             yang sudah ada di katalog. Tidak menulis apa pun.
 2. ``commit_products()``  : snapshot SQLite sementara -> import_snapshot() (backup otomatis, normalisasi, dedup identitas +
                             URL kanonis, upsert dalam satu transaksi BEGIN IMMEDIATE, tidak menimpa data lebih baru)
@@ -22,22 +22,26 @@ from pathlib import Path
 from typing import Any
 
 from src.config import get_path
-from src.products.categories import load_categories
+from src.products.categories import CategoryConfig, load_categories
+from src.products.classification import map_product_category
 from src.products.importer import import_snapshot
-from src.products.normalization import canonical_url, parse_price_text, product_category, web_url
+from src.products.normalization import canonical_url, normalize_product, parse_price_text, web_url
 from src.products.repository import open_readonly
 from src.utils.datasets import read_tabular
 from src.utils.time_utils import iso_now
 
 REQUIRED_COLUMNS = ("product_name", "product_url")
 OPTIONAL_COLUMNS = ("source_id", "source_product_id", "marketplace", "category", "brand", "price", "currency",
-                    "description", "specifications", "image_url", "scraped_at")
+                    "description", "specifications", "image_url", "scraped_at", "product_id", "subcategory",
+                    "seller_name", "keyword_used", "attributes")
 SOURCE_CODE_PATTERN = re.compile(r"^[a-z0-9_ .-]{2,40}$")
-STAGING_COLUMNS = ("source_id", "source_product_id", "product_name", "marketplace", "category", "brand", "price",
-                   "currency", "description", "specifications", "product_url", "normalized_url", "image_url", "scraped_at")
+STAGING_COLUMNS = ("source_id", "source_product_id", "product_name", "marketplace", "category", "subcategory",
+                   "brand", "price", "currency", "description", "specifications", "attributes", "product_url",
+                   "normalized_url", "image_url", "scraped_at", "product_id", "seller_name", "keyword_used",
+                   "mapped_category", "mapping_reason")
 MAX_ROWS_DEFAULT = 100_000
-PREVIEW_COLUMNS = ("product_name", "predicted_category", "brand", "price", "currency", "marketplace", "source_id",
-                   "product_url", "scraped_at")
+PREVIEW_COLUMNS = ("product_name", "brand", "price", "currency", "marketplace", "seller_name", "keyword_used",
+                   "source_id", "product_url", "scraped_at")
 
 
 @dataclass
@@ -52,10 +56,20 @@ class ProductImportPlan:
     invalid_reasons: dict[str, int] = field(default_factory=dict)
     duplicates_in_file: int = 0
     staged: list[dict[str, Any]] = field(default_factory=list)
-    predicted: list[str | None] = field(default_factory=list)
     predicted_categories: dict[str, int] = field(default_factory=dict)
+    unmapped_sources: dict[tuple[str, str], int] = field(default_factory=dict)
     existing_identities: set[tuple[str, str]] = field(default_factory=set)
     existing_urls: set[str] = field(default_factory=set)
+    existing_categories: dict[tuple[str, str], str | None] = field(default_factory=dict)
+    config: CategoryConfig = field(default_factory=load_categories, repr=False)
+
+    @property
+    def unmapped(self) -> int:
+        return self.predicted_categories.get("tanpa_kategori", 0)
+
+    def unmapped_rows(self) -> list[dict]:
+        return [{"source_category": category, "source_subcategory": subcategory, "rows": count}
+                for (category, subcategory), count in sorted(self.unmapped_sources.items(), key=lambda entry: -entry[1])]
 
     @property
     def will_insert(self) -> int:
@@ -66,14 +80,26 @@ class ProductImportPlan:
     def will_update(self) -> int:
         return len(self.staged) - self.will_insert
 
-    def preview_rows(self, limit: int = 50) -> list[dict[str, Any]]:
+    def preview_rows(self, limit: int = 50, *, unmapped_only: bool = False) -> list[dict[str, Any]]:
         rows = []
-        for record, category in list(zip(self.staged, self.predicted))[:limit]:
-            row = {col: record.get(col) for col in PREVIEW_COLUMNS if col != "predicted_category"}
+        for record in self.staged:
+            if len(rows) >= limit:
+                break
+            category = record["mapped_category"]
+            if unmapped_only and category is not None:
+                continue
+            row = {col: record.get(col) for col in PREVIEW_COLUMNS}
+            row.update(source_category=record["category"], source_subcategory=record["subcategory"],
+                       mapping_path=self.config.path_label(category), mapping_reason=record["mapping_reason"])
             row["predicted_category"] = category or "tanpa_kategori"
-            known = (record["source_id"], record["source_product_id"]) in self.existing_identities \
-                or canonical_url(record["product_url"]) in self.existing_urls
-            row["status"] = "sudah ada (diperbarui bila lebih baru)" if known else "baru"
+            identity = record["source_id"], record["source_product_id"]
+            if identity in self.existing_identities:
+                row["status"] = "identitas sudah ada"
+                row["stored_category"] = self.existing_categories[identity] or "tanpa_kategori"
+            elif canonical_url(record["product_url"]) in self.existing_urls:
+                row["status"] = "URL milik produk lain"
+            else:
+                row["status"] = "baru"
             rows.append(row)
         return rows
 
@@ -92,6 +118,10 @@ class ProductImportReport:
     invalid_reasons: dict[str, int] = field(default_factory=dict)
     duplicates_in_file: int = 0
     predicted_categories: dict[str, int] = field(default_factory=dict)
+    unmapped: int = 0
+    unmapped_sources: list[dict] = field(default_factory=list)
+    preview: list[dict] = field(default_factory=list)
+    unmapped_preview: list[dict] = field(default_factory=list)
     inserted: int = 0
     updated: int = 0
     unchanged: int = 0
@@ -113,7 +143,7 @@ class ProductImportReport:
 def _specifications(value: Any) -> str | None:
     if value in (None, ""):
         return None
-    if isinstance(value, dict):
+    if isinstance(value, (dict, list)):
         return json.dumps(value, ensure_ascii=False)
     text = str(value).strip()
     if text.startswith("{") or text.startswith("["):
@@ -131,7 +161,8 @@ def _specifications(value: Any) -> str | None:
     return json.dumps(pairs, ensure_ascii=False) if pairs else text
 
 
-def validate_product_row(row: dict[str, Any], default_source: str) -> tuple[dict[str, Any] | None, list[str]]:
+def validate_product_row(row: dict[str, Any], default_source: str, *,
+                         config: CategoryConfig | None = None) -> tuple[dict[str, Any] | None, list[str]]:
     """Kembalikan (baris siap staging, daftar masalah). Baris bermasalah tidak diimpor."""
     issues: list[str] = []
     name = str(row.get("product_name") or "").strip()
@@ -144,18 +175,21 @@ def validate_product_row(row: dict[str, Any], default_source: str) -> tuple[dict
     price = None
     if price_raw not in (None, ""):
         price = parse_price_text(price_raw)
-        if price is None:
+        if price is None or re.match(r"^\s*(?:(?:Rp\.?|[A-Z]{3}|[$€£])\s*)?[-−]\s*\d", str(price_raw), re.IGNORECASE):
             issues.append("price tidak dapat dibaca sebagai angka positif")
     currency = str(row.get("currency") or ("IDR" if price is not None else "")).strip().upper() or None
     if currency is not None and not re.fullmatch(r"[A-Z]{3}", currency):
         issues.append("currency harus kode 3 huruf (IDR, USD, ...)")
-    config = load_categories()
+    config = config or load_categories()
     category_in = str(row.get("category") or "").strip() or None
-    category = None
-    if category_in:
-        category = category_in if category_in in config.categories else config.alias_lookup(category_in)
-        if category is None:
-            issues.append(f"category '{category_in}' tidak dikenal (lihat config/product_categories.yaml)")
+    subcategory_in = str(row.get("subcategory") or "").strip() or None
+    mapping = map_product_category(row, config=config)
+    if category_in and not config.known_source(category_in) and not (
+        (subcategory_in and config.known_source(subcategory_in))
+        or (mapping.code and not config.categories[mapping.code].legacy)
+    ):
+        detail = mapping.reason if mapping.code is None else "Alias sumber perlu ditinjau."
+        issues.append(f"category '{category_in}' tidak dikenal. {detail}")
     scraped_at = str(row.get("scraped_at") or "").strip() or None
     if scraped_at:
         try:
@@ -172,20 +206,30 @@ def validate_product_row(row: dict[str, Any], default_source: str) -> tuple[dict
         return None, issues
     staged = {
         "source_id": source,
-        "source_product_id": str(row.get("source_product_id") or "").strip() or canonical_url(url),
+        "source_product_id": next((str(row[key]).strip() for key in ("source_product_id", "product_id")
+                                   if row.get(key) is not None and str(row[key]).strip()), None) or canonical_url(url),
         "product_name": name,
         "marketplace": str(row.get("marketplace") or "").strip() or source,
-        "category": category,
+        "category": category_in,
+        "subcategory": subcategory_in,
+        "mapped_category": mapping.code,
+        "mapping_reason": mapping.reason,
         "brand": str(row.get("brand") or "").strip() or None,
         "price": price,
         "currency": currency,
         "description": str(row.get("description") or "").strip() or None,
         "specifications": _specifications(row.get("specifications")),
+        "attributes": _specifications(row.get("attributes")),
         "product_url": url,
         "normalized_url": None,
         "image_url": image,
         "scraped_at": scraped_at,
+        "product_id": row.get("product_id"),
+        "seller_name": str(row.get("seller_name") or "").strip() or None,
+        "keyword_used": str(row.get("keyword_used") or "").strip() or None,
     }
+    if normalize_product(staged, preclassified=True) is None:
+        return None, ["Identitas produk atau URL sumber tidak memenuhi validasi katalog."]
     return staged, []
 
 
@@ -206,19 +250,20 @@ def _check_source(source: str) -> str:
     return source
 
 
-def _existing_keys(target: Path, staged: list[dict[str, Any]]) -> tuple[set[tuple[str, str]], set[str]]:
+def _existing_keys(target: Path, staged: list[dict[str, Any]]) -> tuple[dict[tuple[str, str], str | None], set[str]]:
     if not target.is_file() or not staged:
-        return set(), set()
-    identities, urls = set(), set()
+        return {}, set()
+    identities, urls = {}, set()
     with closing(open_readonly(target)) as conn:
         if not conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'products'").fetchone():
-            return set(), set()
+            return {}, set()
         for start in range(0, len(staged), 400):
             chunk = staged[start:start + 400]
             marks = ",".join("(?, ?)" for _ in chunk)
             params = [v for r in chunk for v in (r["source_id"], r["source_product_id"])]
-            identities.update(tuple(r) for r in conn.execute(
-                f"SELECT source_id, source_product_id FROM products WHERE (source_id, source_product_id) IN (VALUES {marks})", params))
+            identities.update(((r[0], r[1]), r[2]) for r in conn.execute(
+                f"SELECT source_id, source_product_id, category FROM products "
+                f"WHERE (source_id, source_product_id) IN (VALUES {marks})", params))
             canon = [canonical_url(r["product_url"]) for r in chunk]
             urls.update(r[0] for r in conn.execute(
                 f"SELECT canonical_url FROM products WHERE canonical_url IN ({','.join('?' for _ in canon)})", canon))
@@ -240,10 +285,14 @@ def prepare_products(path: Path, *, source: str, target_db: Path | None = None,
     seen_urls: set[str] = set()
     seen_ids: set[tuple[str, str]] = set()
     for index, row in enumerate(rows, start=2):
-        item, issues = validate_product_row(row, source)
+        item, issues = validate_product_row(row, source, config=plan.config)
         if item is None:
             plan.invalid.append({"row": index, "product_name": row.get("product_name"), "product_url": row.get("product_url"),
+                                 "source_category": row.get("category"), "source_subcategory": row.get("subcategory"),
                                  "reasons": issues})
+            if any(issue.startswith("category ") for issue in issues):
+                source_pair = str(row.get("category") or ""), str(row.get("subcategory") or "")
+                plan.unmapped_sources[source_pair] = plan.unmapped_sources.get(source_pair, 0) + 1
             for issue in issues:
                 plan.invalid_reasons[issue] = plan.invalid_reasons.get(issue, 0) + 1
             continue
@@ -255,13 +304,16 @@ def prepare_products(path: Path, *, source: str, target_db: Path | None = None,
             continue
         seen_urls.add(key)
         seen_ids.add(identity)
-        predicted = product_category(item["product_name"], item["category"])
-        plan.predicted.append(predicted)
-        plan.predicted_categories[predicted or "tanpa_kategori"] = plan.predicted_categories.get(predicted or "tanpa_kategori", 0) + 1
+        predicted = item["mapped_category"] or "tanpa_kategori"
+        plan.predicted_categories[predicted] = plan.predicted_categories.get(predicted, 0) + 1
+        if item["mapped_category"] is None:
+            source_pair = item["category"] or "", item["subcategory"] or ""
+            plan.unmapped_sources[source_pair] = plan.unmapped_sources.get(source_pair, 0) + 1
         plan.staged.append(item)
     plan.valid = len(plan.staged)
     target = Path(target_db or get_path("products_database"))
-    plan.existing_identities, plan.existing_urls = _existing_keys(target, plan.staged)
+    plan.existing_categories, plan.existing_urls = _existing_keys(target, plan.staged)
+    plan.existing_identities = set(plan.existing_categories)
     return plan
 
 
@@ -269,7 +321,8 @@ def _report_from_plan(plan: ProductImportPlan, dry_run: bool) -> ProductImportRe
     return ProductImportReport(file=plan.file, source=plan.source, dry_run=dry_run, started_at=plan.started_at, read=plan.read,
                                valid=plan.valid, invalid=plan.invalid, invalid_reasons=plan.invalid_reasons,
                                duplicates_in_file=plan.duplicates_in_file, predicted_categories=plan.predicted_categories,
-                               issues=plan.issues)
+                               issues=plan.issues, unmapped=plan.unmapped, unmapped_sources=plan.unmapped_rows(),
+                               preview=plan.preview_rows(), unmapped_preview=plan.preview_rows(unmapped_only=True))
 
 
 def _record_history(history_repo, report: ProductImportReport, channel: str) -> None:
@@ -302,10 +355,12 @@ def commit_products(plan: ProductImportPlan, *, target_db: Path | None = None, r
         _record_history(history_repo, report, channel)
         return report
     try:
+        if plan.config != load_categories():
+            raise ValueError("Taxonomy berubah setelah preview. Periksa ulang file sebelum impor.")
         with tempfile.TemporaryDirectory(prefix="voicejob-product-import-") as temp_dir:
             snapshot = stage_snapshot(plan.staged, Path(temp_dir) / "staged_products.db")
             result = import_snapshot(snapshot, target, backup_dir=backup_dir or get_path("backup_dir"),
-                                     update_existing=update_existing)
+                                     update_existing=update_existing, preclassified=True)
         report.inserted, report.updated, report.unchanged = result.inserted, result.updated, result.unchanged
         report.duplicate_url, report.rejected_by_normalizer = result.duplicate_url, result.rejected
         report.without_category = result.without_category

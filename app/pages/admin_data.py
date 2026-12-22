@@ -7,6 +7,7 @@ tidak pernah hanya disimpan di session state. Riwayat impor dicatat di tabel aud
 from __future__ import annotations
 
 import os
+import sqlite3
 import sys
 from hashlib import sha256
 from hmac import compare_digest
@@ -26,7 +27,9 @@ from src.database.job_import import commit_jobs, prepare_jobs  # noqa: E402
 from src.database.maintenance import database_report  # noqa: E402
 from src.database.role_import import FORMATS, commit_master, prepare_master, prepare_master_rows  # noqa: E402
 from src.database.roles import RoleRepository  # noqa: E402
+from src.products.categories import load_categories, save_category, save_source_alias  # noqa: E402
 from src.products.dataset_import import commit_products, prepare_products  # noqa: E402
+from src.products.repository import ProductRepository  # noqa: E402
 from src.utils.import_assets import (  # noqa: E402
     ALLOWED_UPLOAD_SUFFIXES, backup_file_for_download, save_upload, template_csv_bytes, template_xlsx_bytes,
 )
@@ -59,8 +62,9 @@ if st.button("Keluar dari sesi admin"):
 
 repo = get_repo()
 roles = RoleRepository(repo.db_path)
-tab_jobs, tab_products, tab_roles, tab_history, tab_stats, tab_assets = st.tabs(
-    ["Import Lowongan", "Import Produk", "Master Jabatan", "Riwayat Import", "Statistik Database", "Template & Backup"])
+tab_jobs, tab_products, tab_categories, tab_roles, tab_history, tab_stats, tab_assets = st.tabs(
+    ["Import Lowongan", "Import Produk", "Kategori Produk", "Master Jabatan", "Riwayat Import",
+     "Statistik Database", "Template & Backup"])
 
 
 def _resolve_file(kind: str, uploaded, typed_path: str) -> Path | None:
@@ -133,19 +137,28 @@ def _import_section(kind: str) -> None:
         if kind == "jobs" and plan.rejected_by_cleaner:
             st.caption(f"Ditolak cleaner (lokasi luar negeri, URL/judul kosong): {plan.rejected_by_cleaner}")
         if kind == "products":
-            st.caption(f"Prediksi kategori: {plan.predicted_categories}. Produk 'tanpa_kategori' tetap disimpan tetapi "
-                       "tidak ikut rekomendasi (nama tidak menyebut jenis perangkat).")
+            st.metric("Valid, belum terpetakan", plan.unmapped)
+            if plan.unmapped:
+                with st.expander("Preview baris valid yang belum terpetakan"):
+                    st.dataframe(plan.preview_rows(unmapped_only=True), hide_index=True, width="stretch")
+            with st.expander("Ringkasan hasil mapping"):
+                st.dataframe([{"Kategori": plan.config.path_label(None if code == "tanpa_kategori" else code),
+                               "Kode": code, "Jumlah": count} for code, count in plan.predicted_categories.items()],
+                             hide_index=True, width="stretch")
         if plan.invalid:
             with st.expander(f"Baris ditolak ({len(plan.invalid)}) — perbaiki file lalu periksa ulang", expanded=False):
-                st.dataframe(pd.DataFrame([{"Baris file": i["row"], "Nama": i.get("job_title") or i.get("product_name"),
-                                            "URL": i.get("job_url") or i.get("product_url"), "Alasan": "; ".join(i["reasons"])}
-                                           for i in plan.invalid]), width="stretch", hide_index=True)
+                rejected = [{"Baris file": i["row"], "Nama": i.get("job_title") or i.get("product_name"),
+                             "URL": i.get("job_url") or i.get("product_url"), "Alasan": " · ".join(i["reasons"]),
+                             **({"Kategori sumber": i.get("source_category"),
+                                 "Subkategori sumber": i.get("source_subcategory")} if kind == "products" else {})}
+                            for i in plan.invalid]
+                st.dataframe(pd.DataFrame(rejected), width="stretch", hide_index=True)
         if plan.issues:
             with st.expander("Detail deduplikasi dan pembersihan"):
                 st.dataframe(pd.DataFrame([{**item, "reasons": " · ".join(item["reasons"])}
                                            for item in plan.issues]), hide_index=True)
         preview = plan.preview_rows(50)
-        st.markdown(f"**Preview {min(50, len(preview))} baris pertama yang akan ditulis** (dari "
+        st.markdown(f"**Preview {min(50, len(preview))} baris pertama yang lolos validasi** (dari "
                     f"{len(plan.cleaned) if kind == 'jobs' else len(plan.staged)})")
         if preview:
             st.dataframe(pd.DataFrame(preview), width="stretch", hide_index=True)
@@ -293,6 +306,80 @@ with tab_jobs:
     _import_section("jobs")
 with tab_products:
     _import_section("products")
+
+with tab_categories:
+    registry = load_categories()
+    catalog = ProductRepository(get_path("products_database"))
+    st.subheader("Hierarki kategori produk")
+    st.dataframe(catalog.category_stats(), hide_index=True, width="stretch")
+    st.caption("Kategori baru memakai kode tetap. Status nonaktif juga berlaku pada turunannya.")
+
+    editable = [code for code, category in registry.categories.items() if not category.legacy]
+    chosen = st.selectbox("Kategori yang akan dikelola", [None, *editable], key="products_tax_category",
+                          format_func=lambda code: registry.path_label(code) if code else "Tambah kategori")
+    definition = registry.get(chosen)
+    excluded_parents = registry.descendants(chosen) if chosen else set()
+    parents = [None, *(code for code in editable if code not in excluded_parents)]
+    current_parent = definition.parent if definition else None
+    with st.form(f"products_tax_form_{chosen}"):
+        code = st.text_input("Kode kategori", value=chosen or "", disabled=chosen is not None)
+        label = st.text_input("Label kategori", value=definition.label if definition else "")
+        parent = st.selectbox("Induk", parents, index=parents.index(current_parent),
+                              format_func=lambda code: registry.path_label(code) if code else "Kategori utama")
+        active = st.checkbox("Aktif", value=definition.active if definition else True)
+        terms = st.text_area("Istilah fungsi produk", value="\n".join(definition.name_terms) if definition else "",
+                             help="Satu istilah per baris. Kosongkan untuk kategori yang berfungsi sebagai kelompok.")
+        exclusions = st.text_area("Istilah pengecualian", value="\n".join(definition.exclude_terms) if definition else "",
+                                  help="Satu istilah per baris.")
+        if st.form_submit_button("Simpan kategori"):
+            try:
+                save_category(chosen or code.strip(), label=label, parent=parent, active=active,
+                              terms=tuple(line.strip() for line in terms.splitlines() if line.strip()),
+                              exclude_terms=tuple(line.strip() for line in exclusions.splitlines() if line.strip()),
+                              create=chosen is None)
+            except (ValueError, OSError, sqlite3.Error) as exc:
+                st.error(str(exc))
+            else:
+                st.session_state["products_tax_notice"] = "Kategori disimpan."
+                st.rerun()
+
+    st.subheader("Alias kategori sumber")
+    with st.expander("Alias bawaan pada definisi kategori"):
+        st.dataframe([{"Alias": alias, "Kategori": registry.path_label(category.code), "Kode": category.code}
+                      for category in registry.categories.values() for alias in category.aliases],
+                     hide_index=True, width="stretch")
+    st.dataframe([{"Alias": alias, "Tujuan": registry.path_label(target) if target else "Berdasarkan fungsi"}
+                  for alias, target in sorted(registry.source_aliases.items())], hide_index=True, width="stretch")
+    existing_alias = st.selectbox("Alias yang akan dikelola", [None, *sorted(registry.source_aliases)],
+                                  key="products_tax_alias_choice",
+                                  format_func=lambda alias: alias or "Tambah alias")
+    targets = [None, *(code for code in registry.categories if registry.is_active(code))]
+    current_target = registry.source_aliases.get(existing_alias or "")
+    with st.form(f"products_tax_alias_form_{existing_alias}"):
+        alias = st.text_input("Nama kategori atau subkategori dari sumber", value=existing_alias or "",
+                              disabled=existing_alias is not None)
+        target = st.selectbox("Kategori tujuan", targets, index=targets.index(current_target) if current_target in targets else 0,
+                              format_func=lambda code: registry.path_label(code) if code else "Hapus alias")
+        if st.form_submit_button("Simpan alias"):
+            try:
+                save_source_alias(existing_alias or alias, target)
+            except (ValueError, OSError, sqlite3.Error) as exc:
+                st.error(str(exc))
+            else:
+                st.session_state["products_tax_notice"] = "Alias disimpan."
+                st.rerun()
+    if notice := st.session_state.pop("products_tax_notice", None):
+        st.success(notice)
+
+    st.subheader("Kategori sumber belum terpetakan")
+    st.caption("Katalog offline")
+    st.dataframe(catalog.unmapped_sources(), hide_index=True, width="stretch")
+    if product_plan := st.session_state.get("products_plan"):
+        st.caption("Preview impor produk saat ini")
+        st.dataframe(product_plan.unmapped_rows(), hide_index=True, width="stretch")
+    elif product_report := st.session_state.get("products_report"):
+        st.caption("Hasil impor produk terakhir pada sesi ini")
+        st.dataframe(product_report.unmapped_sources, hide_index=True, width="stretch")
 with tab_roles:
     with st.expander("Impor file master", expanded=True):
         _master_import()

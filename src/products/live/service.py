@@ -11,7 +11,8 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from src.config import get_path, load_settings
-from src.products.categories import category_label
+from src.products.categories import category_label, load_categories
+from src.products.classification import map_product_category
 from src.products.hardware import HardwareFit
 from src.products.keywords import ProductKeyword, generate_product_keywords
 from src.products.live.base import (
@@ -192,9 +193,12 @@ class LiveProductService:
     def _rank(self, job: dict[str, Any], needs: list[NeedMatch], provider_results: list[ProviderResult], limit: int):
         text = job_text(job)
         description = " ".join(str(job.get(k) or "") for k in ("job_description", "qualifications"))
+        config = load_categories()
         category_needs: dict[str, list[NeedMatch]] = {}
         for need in sorted(needs, key=lambda n: -n.priority):
             category_needs.setdefault(need.category, []).append(need)
+        taxonomy_needs = {code: config.descendants(code, active_only=True) for code in category_needs
+                          if config.get(code) is not None and not config.categories[code].legacy}
 
         records: list[dict[str, Any]] = []
         rejected: list[tuple[str, str]] = []
@@ -202,10 +206,22 @@ class LiveProductService:
             for product in result.products:
                 record = product.as_record()
                 record["category"] = record.get("category") or result.category
+                source_category = (record.get("extra") or {}).get("source_category")
+                mapping = map_product_category({**record, "category": None, "source_category": source_category},
+                                               preserve_legacy=False, config=config)
+                category = config.get(mapping.code)
+                if category and not category.legacy:
+                    record["taxonomy_category"] = category.code
+                if result.category in taxonomy_needs:
+                    if mapping.code not in taxonomy_needs[result.category]:
+                        rejected.append((record.get("product_name") or "(tanpa nama)",
+                                         "Fungsi produk tidak cocok dengan kategori yang dipilih."))
+                        continue
+                    record["category"] = mapping.code
                 # Produk yang namanya jelas menunjuk kategori lain yang juga dibutuhkan (mis. network adapter
                 # pada halaman "Network Tools") dinilai pada kategori yang benar, bukan kategori kata kuncinya.
-                by_name = product_category(record.get("product_name") or "")
-                if by_name and by_name != record["category"] and by_name in category_needs:
+                by_name = product_category(record.get("product_name") or "", config=config)
+                if result.category not in taxonomy_needs and by_name in category_needs and by_name != record["category"]:
                     record["category"] = by_name
                 ok, reason = validate_candidate(record, record["category"], text)
                 if not ok:
@@ -217,7 +233,10 @@ class LiveProductService:
 
         scored: list[LiveRecommendation] = []
         for record in unique:
-            matches = category_needs.get(record["category"])
+            matches = list(category_needs.get(record["category"], ()))
+            for code, descendants in taxonomy_needs.items():
+                if code != record["category"] and record["category"] in descendants:
+                    matches.extend(category_needs[code])
             if not matches:
                 continue
             assessments = [(need, match_product_need(record, need)) for need in matches]

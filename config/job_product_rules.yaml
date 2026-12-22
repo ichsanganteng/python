@@ -234,3 +234,45 @@ rules:
         keywords: {id: [ssd eksternal 1tb], en: [external ssd 1tb]}
         specifications:
           - {label: Kapasitas dicantumkan, pattern: '\b\d+(?:[.,]\d+)?\s*(?:gb|tb)\b'}
+
+  - need: Teknologi kendaraan listrik
+    roles: [teknisi kendaraan listrik, electric vehicle technician]
+    terms: [EV charger, pengisian kendaraan listrik, electric vehicle charging, stasiun pengisian kendaraan listrik]
+    categories:
+      otomotif_kendaraan_listrik:
+        priority: 25
+        reason: Peralatan kendaraan listrik sesuai kebutuhan pengisian atau perawatan yang disebut lowongan.
+        keywords: {id: [charger kendaraan listrik], en: [electric vehicle charger]}
+
+  - need: Peralatan fotografi
+    roles: [fotografer, photographer]
+    terms: [kamera mirrorless, kamera DSLR, DSLR camera, mirrorless camera, lensa fotografi]
+    categories:
+      elektronik_camera_photography:
+        priority: 25
+        reason: Kamera dan lensa untuk kebutuhan fotografi yang disebut lowongan.
+        keywords: {id: [kamera digital mirrorless], en: [digital mirrorless camera]}
+
+  - need: Pengawasan visual
+    roles: [teknisi CCTV, CCTV technician, operator CCTV]
+    terms: [CCTV, kamera pengawas, surveillance camera, kamera termal, thermal camera]
+    categories:
+      security_cctv:
+        priority: 25
+        requires_terms: [CCTV, kamera pengawas, surveillance camera]
+        reason: Perangkat kamera dan perekam untuk sistem pengawasan yang disebut lowongan.
+        keywords: {id: [kamera CCTV IP], en: [IP surveillance camera]}
+      security_thermal_camera:
+        priority: 25
+        requires_terms: [kamera termal, thermal camera]
+        reason: Perangkat pencitraan termal untuk inspeksi atau pengawasan yang disebut lowongan.
+        keywords: {id: [kamera pencitraan termal], en: [thermal imaging camera]}
+
+  - need: Deteksi kebakaran
+    roles: [teknisi fire alarm, fire alarm technician]
+    terms: [fire alarm, smoke detector, detektor asap, sistem deteksi kebakaran]
+    categories:
+      security_fire_detection:
+        priority: 25
+        reason: Perangkat deteksi kebakaran sesuai tugas inspeksi atau instalasi yang disebut lowongan.
+        keywords: {id: [detektor asap kebakaran], en: [fire alarm smoke detector]}

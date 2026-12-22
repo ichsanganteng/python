@@ -15,7 +15,8 @@ import streamlit as st
 from app.components import state
 from app.components.ui import badge, location_text, salary_text
 from src.database.roles import RoleAnalysis
-from src.products.categories import category_label
+from app.components.product_categories import choose_product_category
+from src.products.categories import category_label, load_categories
 from src.products.normalization import web_url
 from src.products.recommendation import job_skills
 from src.products.service import (
@@ -157,7 +158,7 @@ def show_product_recommendations(job: dict, data_mode: str | None = None) -> Pro
     else:
         st.markdown(badge("MODE LIVE · Live data aktif (provider online)", "live"), unsafe_allow_html=True)
         key = f"product_live_result::{_job_key(job)}"
-        version = repr((analysis, job))
+        version = repr((analysis, job)), load_categories()
         refresh = bool(st.session_state.pop(f"{key}::refresh", False))
         cached = st.session_state.get(key)
         result = cached[1] if not refresh and cached and cached[0] == version else None
@@ -186,8 +187,12 @@ def show_product_recommendations(job: dict, data_mode: str | None = None) -> Pro
     elif result.status == "partial":
         st.warning(result.message)
 
+    codes = {code for card in result.cards for code in (card.category, card.taxonomy_category) if code}
+    selected = choose_product_category(f"job_products_{mode}_{_job_key(job)}", codes) if codes else None
+    matches = load_categories().descendants(selected) if selected else set()
     for card in result.cards:
-        _show_product(card)
+        if not selected or card.category in matches or card.taxonomy_category in matches:
+            _show_product(card)
 
     if result.search_links:
         st.subheader("Tautan pencarian manual (bukan hasil pengambilan data)")

@@ -16,6 +16,7 @@ import yaml
 
 from src.config import CONFIG_DIR
 from src.products.categories import load_categories, padded, term_in
+from src.products.classification import map_product_category
 from src.products.hardware import HardwareFit, assess_hardware
 from src.products.normalization import specification_lines, words
 from src.products.repository import ProductRepository
@@ -174,6 +175,19 @@ def validate_product_for_category(product: dict[str, Any], category: str,
     name = padded(product.get("product_name") or "")
     if not name.strip():
         return False, "nama produk kosong"
+    if not definition.legacy:
+        if not config.is_active(category):
+            return False, "kategori nonaktif"
+        source = {}
+        if product.get("source_record"):
+            try:
+                source = json.loads(product["source_record"])
+            except (TypeError, ValueError):
+                source = {}
+        evidence = {**(source if isinstance(source, dict) else {}), **product,
+                    "source_category": category, "source_subcategory": ""}
+        mapping = map_product_category(evidence, preserve_legacy=False, config=config)
+        return mapping.code == category, mapping.reason
     if config.globally_excluded(name):
         return False, "aksesori atau suku cadang"
     if not definition.name_matches(name):
@@ -221,27 +235,35 @@ def recommend_products(needs: list[NeedMatch], repository: ProductRepository,
     if job:
         evidence_text = f"{evidence_text} {job_text(job)}"
 
+    config = load_categories()
+    compatible = {match.category: config.recommendation_codes(match.category) for match in needs}
+    codes = set().union(*compatible.values())
+
     def sort_key(rec: ProductRecommendation) -> tuple:
         product = rec.product
         return (
             -rec.match.priority,
             -rec.fit.rank,
             -len(rec.specification_evidence),
+            rec.match.category != product.get("category") and config.categories[rec.match.category].legacy,
             product["product_name"].casefold(),
             product["source_id"],
             product["source_product_id"],
         )
 
     candidates: list[ProductRecommendation] = []
-    for product in repository.for_categories({match.category for match in needs}):
+    for product in repository.for_categories(codes):
         category = product.get("category") or ""
-        if not _valid_product_for_category(product, category, evidence_text):
+        if category not in codes or not _valid_product_for_category(product, category, evidence_text):
             continue
 
         specs = "\n".join(specification_lines(product.get("specifications")))
         product_matches = []
         for match in needs:
-            if match.category != category:
+            if category not in compatible[match.category]:
+                continue
+            if (match.category != category and config.categories[match.category].legacy
+                    and not _valid_product_for_category(product, match.category, evidence_text)):
                 continue
             fit = match_product_need(product, match)
             if fit.rank >= 0:
@@ -258,7 +280,9 @@ def recommend_products(needs: list[NeedMatch], repository: ProductRepository,
     used_categories: set[str] = set()
     used_families: set[str] = set()
     for candidate in ranked:
-        category = candidate.product.get("category") or ""
+        category = candidate.match.category
+        if not config.categories[category].legacy:
+            category = candidate.product["category"]
         family = product_family(candidate.product)
         if category in used_categories or family in used_families:
             continue

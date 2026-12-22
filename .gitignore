@@ -5,6 +5,7 @@ __pycache__/
 logs/*.log
 data/voicejob.db
 data/products.db*
+data/products.taxonomy.db*
 data/backups/
 data/test_audio/tmp/
 data/raw/.cache/

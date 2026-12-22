@@ -45,6 +45,7 @@ def main() -> None:
     print(f"Ditolak validasi  : {len(report.invalid)} {dict(report.invalid_reasons) if report.invalid_reasons else ''}")
     print(f"Duplikat di file  : {report.duplicates_in_file}")
     print(f"Prediksi kategori : {report.predicted_categories}")
+    print(f"Valid belum terpetakan: {report.unmapped}")
     if not args.dry_run:
         print(f"Ditambahkan       : {report.inserted}")
         print(f"Diperbarui        : {report.updated}")

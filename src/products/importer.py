@@ -9,6 +9,8 @@ from pathlib import Path
 from uuid import uuid4
 
 from src.config import PROJECT_ROOT
+from src.products.categories import load_categories
+from src.products.classification import map_product_category
 from src.products.normalization import normalize_product
 from src.products.repository import open_readonly
 
@@ -48,6 +50,7 @@ def _upsert(connection: sqlite3.Connection, product: dict, *, update_existing: b
     if existing:
         if not update_existing:
             return "skipped_existing"
+        product = {**product, "category": existing["category"]}
         if all(existing[column] == value for column, value in product.items()):
             return "unchanged"
         old_time = existing["scraped_at"]
@@ -81,15 +84,18 @@ def _timestamp(value: str | None) -> datetime:
     return datetime.min.replace(tzinfo=timezone.utc)
 
 
-def import_snapshot(source: Path, target: Path, backup_dir: Path | None = None, *, update_existing: bool = True) -> ImportResult:
+def import_snapshot(source: Path, target: Path, backup_dir: Path | None = None, *, update_existing: bool = True,
+                    preclassified: bool = False, apply_taxonomy: bool = False) -> ImportResult:
     source, target = source.resolve(), target.resolve()
     if source == target or (target.is_file() and source.is_file() and source.samefile(target)):
         raise ValueError("Database sumber dan tujuan harus berbeda.")
     result = ImportResult()
+    config = load_categories()
     with closing(open_readonly(source)) as original:
         columns = {row["name"] for row in original.execute("PRAGMA table_info(products)")}
         if not {"product_name", "source_id"} <= columns:
             raise ValueError("Skema sumber tidak memiliki tabel products dengan product_name dan source_id.")
+        normalized_snapshot = {"source_record", "canonical_url", "category"} <= columns
         rows = original.execute("SELECT * FROM products ORDER BY source_id, product_name")
         target.parent.mkdir(parents=True, exist_ok=True)
         with closing(sqlite3.connect(target, timeout=30)) as destination, destination:
@@ -104,10 +110,21 @@ def import_snapshot(source: Path, target: Path, backup_dir: Path | None = None, 
             destination.execute("CREATE INDEX IF NOT EXISTS idx_products_category ON products(category)")
             for row in rows:
                 result.read += 1
-                product = normalize_product(dict(row))
+                raw = dict(row)
+                if apply_taxonomy:
+                    mapping = map_product_category(raw, config=config)
+                    raw.update(mapped_category=mapping.code, mapping_reason=mapping.reason)
+                if normalized_snapshot:
+                    raw["mapped_category"] = raw["category"]
+                if preclassified or apply_taxonomy or normalized_snapshot:
+                    product = normalize_product(raw, preclassified=True)
+                else:
+                    product = normalize_product(raw)
                 if product is None:
                     result.rejected += 1
                     continue
+                if normalized_snapshot:
+                    product["source_record"] = raw["source_record"]
                 result.without_category += product["category"] is None
                 status = _upsert(destination, product, update_existing=update_existing)
                 setattr(result, status, getattr(result, status) + 1)

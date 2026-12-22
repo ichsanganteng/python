@@ -17,7 +17,7 @@ from typing import Any
 from src.config import get_path, load_settings
 from src.database.roles import RoleAnalysis, RoleRepository
 from src.nlp.salary_parser import format_rupiah
-from src.products.categories import category_label
+from src.products.categories import category_label, load_categories
 from src.products.discovery import external_product_searches, product_search_queries
 from src.products.keywords import ProductKeyword
 from src.products.normalization import specification_lines, web_url
@@ -58,6 +58,7 @@ class ProductCard:
     availability: str | None = None
     hardware_status: str = ""
     hardware_evidence: tuple[str, ...] = ()
+    taxonomy_category: str | None = None
 
     @property
     def price_text(self) -> str:
@@ -105,6 +106,14 @@ def _search_links(needs: list[NeedMatch]) -> list[tuple[str, str, list[tuple[str
     return [(label, query, external_product_searches(query)) for label, query in product_search_queries(needs)]
 
 
+def _job_product_needs(job: dict[str, Any], analysis: RoleAnalysis) -> list[NeedMatch]:
+    config = load_categories()
+    matched = [need for need in job_needs(job) if config.is_active(need.category)]
+    if not analysis.role:
+        return matched
+    return role_needs(analysis) + [need for need in matched if not config.categories[need.category].legacy]
+
+
 def analyze_job_role(job: dict[str, Any], role_repository: RoleRepository | None = None) -> RoleAnalysis:
     try:
         return (role_repository or RoleRepository()).analyze(job)
@@ -115,10 +124,11 @@ def analyze_job_role(job: dict[str, Any], role_repository: RoleRepository | None
 
 def _offline_cards(recommendations, mode: str = MODE_OFFLINE) -> list[ProductCard]:
     cards = []
+    config = load_categories()
     for item in recommendations:
         product = item.product
         cards.append(ProductCard(
-            name=product["product_name"], category=item.match.category, category_label=category_label(item.match.category),
+            name=product["product_name"], category=product["category"], category_label=config.path_label(product["category"]),
             need=item.match.need, reason=item.reason, mode=mode, price=product.get("price"), currency=product.get("currency"),
             brand=product.get("brand"), marketplace=product.get("marketplace"), source_name=product.get("marketplace"),
             product_url=web_url(product.get("product_url")), image_url=web_url(product.get("image_url")),
@@ -132,10 +142,12 @@ def _offline_cards(recommendations, mode: str = MODE_OFFLINE) -> list[ProductCar
 
 def _live_cards(recommendations) -> list[ProductCard]:
     cards = []
+    config = load_categories()
     for item in recommendations:
         product = item.product
         cards.append(ProductCard(
-            name=product["product_name"], category=item.need.category, category_label=category_label(item.need.category),
+            name=product["product_name"], category=product.get("category") or item.need.category,
+            category_label=config.path_label(product.get("taxonomy_category") or product.get("category") or item.need.category),
             need=item.need.need, reason=item.reason, mode=MODE_LIVE, price=product.get("price"),
             price_max=product.get("price_max"), currency=product.get("currency"), brand=product.get("brand"),
             marketplace=product.get("marketplace"), source_name=product.get("source_name"),
@@ -144,6 +156,7 @@ def _live_cards(recommendations) -> list[ProductCard]:
             fetched_at=product.get("fetched_at"), evidence=item.need.job_evidence, score=item.score.total,
             provider=product.get("provider"), availability=product.get("availability"),
             hardware_status=item.fit.label, hardware_evidence=item.fit.details,
+            taxonomy_category=product.get("taxonomy_category"),
         ))
     return cards
 
@@ -153,7 +166,7 @@ def recommend_offline(job: dict[str, Any], *, repository: ProductRepository | No
     """Jalur OFFLINE: baca katalog SQLite lokal saja."""
     started = time.perf_counter()
     analysis = analysis or analyze_job_role(job)
-    needs = role_needs(analysis) if analysis.role else job_needs(job)
+    needs = _job_product_needs(job, analysis)
     links = _search_links(needs)
     if not needs:
         return ProductRecommendationResult(MODE_OFFLINE, "no_needs",
@@ -183,7 +196,7 @@ def recommend_live(job: dict[str, Any], *, live_service=None, refresh: bool = Fa
     from src.products.live.service import LiveProductService
 
     analysis = analysis or analyze_job_role(job)
-    needs = role_needs(analysis) if analysis.role else job_needs(job)
+    needs = _job_product_needs(job, analysis)
     links = _search_links(needs)
     service = live_service or LiveProductService()
     result = service.recommend(job, needs, refresh=refresh, progress=progress, limit=limit)

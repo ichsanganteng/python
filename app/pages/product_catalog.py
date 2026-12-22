@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import sys
+from contextlib import closing
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -11,63 +12,62 @@ if str(ROOT) not in sys.path:
 import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
 
-from app.components.state import init_state, settings  # noqa: E402
+from app.components.product_categories import choose_product_category  # noqa: E402
+from app.components.state import get_live_service, init_state, settings  # noqa: E402
 from app.components.ui import data_mode_badge, hero, inject_css  # noqa: E402
 from src.config import get_path  # noqa: E402
-from src.products.categories import category_label  # noqa: E402
+from src.products.categories import load_categories  # noqa: E402
 from src.products.live.cache import LiveProductCache  # noqa: E402
 from src.products.live.service import build_providers  # noqa: E402
-from src.products.repository import open_readonly  # noqa: E402
+from src.products.recommendation import NeedMatch  # noqa: E402
+from src.products.repository import ProductRepository, open_readonly  # noqa: E402
 from src.utils.time_utils import format_wib  # noqa: E402
 
 inject_css()
 init_state()
 hero("Katalog Produk Teknologi", "Data produk dipakai sebagai perangkat pendukung setelah pengguna memilih lowongan.")
-data_mode_badge(st.session_state["data_mode"])
+mode = st.session_state["data_mode"]
+data_mode_badge(mode)
 st.caption("Mode **offline** membaca katalog SQLite di bawah ini; mode **live** memanggil provider online dan tidak membaca katalog ini.")
 
 # ------------------------------------------------------------------ katalog offline
-st.subheader("Katalog offline (SQLite)")
 db = get_path("products_database")
-if db.is_file():
+repo = ProductRepository(db)
+registry = load_categories()
+if mode == "offline":
+    st.subheader("Katalog offline (SQLite)")
+if mode == "offline" and db.is_file():
     try:
-        with open_readonly(db) as conn:
-            total = conn.execute("SELECT COUNT(*) FROM products").fetchone()[0]
-            categorized = conn.execute("SELECT COUNT(*) FROM products WHERE category IS NOT NULL").fetchone()[0]
+        counts = repo.category_counts()
+        total = sum(counts.values())
+        categorized = total - counts.get(None, 0)
+        with closing(open_readonly(db)) as conn:
             last = conn.execute("SELECT MAX(scraped_at) FROM products").fetchone()[0]
-            categories = conn.execute(
-                "SELECT category, COUNT(*) FROM products WHERE category IS NOT NULL GROUP BY category ORDER BY COUNT(*) DESC"
-            ).fetchall()
             sources = conn.execute(
                 "SELECT source_id, COUNT(*) FROM products GROUP BY source_id ORDER BY COUNT(*) DESC").fetchall()
-            rows = conn.execute(
-                """SELECT product_name, brand, category, price, currency, marketplace, scraped_at, product_url
-                   FROM products WHERE category IS NOT NULL ORDER BY scraped_at DESC LIMIT 100"""
-            ).fetchall()
         c1, c2, c3, c4 = st.columns(4)
         c1.metric("Produk tersimpan", total)
-        c2.metric("Berkategori (dipakai rekomendasi)", categorized)
+        c2.metric("Produk berkategori", categorized)
         c3.metric("Ukuran file", f"{db.stat().st_size / 1_048_576:.1f} MB")
         c4.metric("Data terbaru", format_wib(last) if last else "-")
-        st.caption(f"Lokasi: `{db}` · Produk tanpa kategori tetap disimpan sebagai aset dataset, tetapi tidak ikut "
-                   "pemeringkatan karena namanya tidak menunjuk jenis perangkat kerja yang dikenali.")
-        left, right = st.columns(2)
-        with left:
-            st.dataframe([{"Kategori": category_label(r[0]), "Kode": r[0], "Jumlah": r[1]} for r in categories],
-                         hide_index=True, width="stretch")
-        with right:
+        with st.expander("Statistik kategori dan sumber"):
+            st.dataframe(repo.category_stats(), hide_index=True, width="stretch")
             st.dataframe([{"Sumber (source_id)": r[0], "Jumlah": r[1]} for r in sources], hide_index=True, width="stretch")
+        selected = choose_product_category("offline_catalog")
+        query = st.text_input("Cari nama atau merek produk", key="offline_catalog_query")
+        rows = repo.search(selected, query)
         if rows:
-            with st.expander("100 produk berkategori terbaru"):
-                st.dataframe([
-                    {"Produk": r[0], "Merek": r[1], "Kategori": category_label(r[2]), "Harga": r[3], "Mata uang": r[4],
-                     "Sumber": r[5], "Diambil": r[6], "URL": r[7]} for r in rows
-                ], hide_index=True, width="stretch")
+            st.caption(f"{len(rows)} hasil terbaru · maksimum 100")
+            st.dataframe([
+                {"Produk": row["product_name"], "Merek": row["brand"], "Kategori": registry.path_label(row["category"]),
+                 "Harga": row["price"], "Mata uang": row["currency"], "Marketplace": row["marketplace"],
+                 "Diambil": row["scraped_at"], "URL": row["product_url"]} for row in rows
+            ], hide_index=True, width="stretch")
         else:
-            st.info("Belum ada produk berkategori. Impor dataset produk anggota tim (lihat panduan di bawah).")
+            st.info("Tidak ada produk yang cocok dengan pencarian ini.")
     except Exception as exc:
         st.error(f"Database katalog tidak dapat dibaca: {exc}")
-else:
+elif mode == "offline":
     st.info("Database produk belum dibuat. Impor dataset produk untuk membuatnya (lihat panduan di bawah).")
 
 with st.expander("Cara menambah dataset produk / lowongan (anggota tim)"):
@@ -95,8 +95,27 @@ for provider in build_providers(settings()):
     rows.append({"Provider": provider.name, "Kode": provider.code, "Status": status,
                  "Dasar akses": provider.access_note, "Cara aktivasi": provider.configuration_hint})
 st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
-st.caption("Provider hanya dipanggil saat mode live dan pengguna memilih lowongan. Tidak ada bypass CAPTCHA/login/anti-bot; "
-           "sumber yang menolak akses dilaporkan sebagai gagal.")
+if mode == "live":
+    selected = choose_product_category("live_catalog")
+    category = registry.get(selected)
+    query = st.text_input("Kata kunci pencarian live", key="live_catalog_query").strip()
+    keyword = query or (category.label if category and category.name_terms and not category.legacy else "")
+    if st.button("Cari produk live", disabled=not (category and keyword)):
+        need = NeedMatch(category.label, selected, (), 1, "", (), keywords_id=(keyword,))
+        with st.spinner("Mengambil produk dari provider online…"):
+            result = get_live_service().recommend({}, [need])
+        st.info(result.message)
+        if result.recommendations:
+            st.dataframe([
+                {"Produk": item.product["product_name"],
+                 "Kategori": registry.path_label(item.product.get("taxonomy_category") or item.product["category"]),
+                 "Harga": item.product.get("price"), "Mata uang": item.product.get("currency"),
+                 "Marketplace": item.product.get("marketplace"), "URL": item.product.get("product_url")}
+                for item in result.recommendations
+            ], hide_index=True, width="stretch")
+        if result.provider_results:
+            with st.expander("Status provider pencarian"):
+                st.dataframe(result.provider_rows(), hide_index=True, width="stretch")
 
 cache_path = get_path("live_cache_dir") / "live_products_cache.db"
 cache = LiveProductCache(cache_path, ttl_minutes=int(cfg.get("cache_ttl_minutes", 360)),

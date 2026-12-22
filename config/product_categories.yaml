@@ -280,6 +280,236 @@ categories:
     exclude_terms: [cover, tripod, stand, mount, cctv, laptop replacement]
     keywords: {en: [full hd webcam]}
 
+# Kode baru dipisahkan dari aturan legacy. Produk baru memakai kode daun.
+source_aliases:
+  electronics: elektronik
+  electronic: elektronik
+  automotive: otomotif
+  security: security_surveillance
+  cctv & video surveillance: security_visual_monitoring
+  emergency, communication & safety: security_surveillance
+  iot & smart home: null
+  telecomm: null
+  telecom: null
+  telecommunications: null
+  telecommunication devices: null
+
+taxonomy:
+  otomotif: {label: Otomotif}
+  otomotif_powertrain_electrification: {label: Powertrain & Elektrifikasi, parent: otomotif}
+  otomotif_kendaraan_listrik:
+    label: Kendaraan Listrik
+    parent: otomotif_powertrain_electrification
+    aliases: [electric vehicles, EV charging, electric vehicle charger]
+    name_terms: [kendaraan listrik, mobil listrik, motor listrik, electric vehicle, battery electric vehicle, BEV, EV charger, EV charging station, EVSE, charging port kendaraan]
+    allow_global: [charger, battery]
+  otomotif_kendaraan_komersial:
+    label: Kendaraan Komersial
+    parent: otomotif_powertrain_electrification
+    aliases: [commercial vehicles, trucks and buses]
+    name_terms: [kendaraan komersial, commercial vehicle, commercial truck, truk niaga, truk kargo, dump truck, cargo van, van niaga, bus penumpang, passenger bus]
+    context_terms: [truk, truck, bus, van, pickup]
+    exclude_terms: [mainan, toy, miniatur, diecast, simulator, spare part, suku cadang, cover, bumper, oli]
+  otomotif_komponen_hybrid:
+    label: Komponen Kendaraan Hybrid
+    parent: otomotif_powertrain_electrification
+    aliases: [hybrid vehicle components, hybrid components]
+    name_terms: [hybrid battery, baterai hybrid, hybrid inverter, PHEV battery, HEV battery, regenerative braking, rem regeneratif]
+    allow_global: [battery, baterai]
+  otomotif_sistem_transmisi:
+    label: Sistem Transmisi
+    parent: otomotif_drivetrain_aftermarket
+    aliases: [transmission, transmission system, transmission systems, gearbox]
+    name_terms: [transmission gearbox, automatic transmission, manual transmission, transmisi manual, transmisi otomatis, gearbox mobil, gearbox transmisi, transmisi CVT, CVT transmission, kampas kopling, clutch kit, torque converter]
+    context_terms: [gearbox, kopling, transmission, transmisi, CVT]
+    exclude_terms: [oli, transmission fluid, industrial gearbox, remote control, video transmission]
+  otomotif_drivetrain_aftermarket: {label: "Drivetrain, Kaki-kaki & Aftermarket", parent: otomotif}
+  otomotif_ban_velg:
+    label: Ban & Velg
+    parent: otomotif_drivetrain_aftermarket
+    aliases: [tires and wheels, tyres and wheels, tires & wheels, tyres & wheels, tires, wheels]
+    name_terms: [ban mobil, ban motor, ban truk, ban radial, car tire, truck tire, load index, velg, alloy wheel]
+    context_terms: [ban, tire, tyre, wheel]
+    exclude_terms: [miniatur, diecast, stiker, tutup pentil, valve cap, wheel cover, tire inflator, pompa ban, wheel nut, mur roda]
+  otomotif_modifikasi:
+    label: Modifikasi Kendaraan
+    parent: otomotif_drivetrain_aftermarket
+    aliases: [vehicle modification, automotive aftermarket]
+    name_terms: [body kit, bodykit, knalpot racing, aftermarket exhaust, exhaust system, suspensi aftermarket, coilover, lowering spring]
+    exclude_terms: [exhaust fan, kipas, diecast]
+
+  elektronik: {label: Elektronik}
+  elektronik_komputasi_personal: {label: Komputasi Personal, parent: elektronik, aliases: [personal computing]}
+  elektronik_laptop_gaming:
+    label: Laptop Gaming
+    parent: elektronik_komputasi_personal
+    aliases: [gaming laptop, gaming notebook]
+    name_terms: [gaming laptop, laptop gaming, gaming notebook, ROG gaming laptop, ROG Strix, ASUS ROG, TUF Gaming, Lenovo Legion, Acer Predator, Acer Nitro, Lenovo LOQ]
+    context_terms: [laptop, notebook]
+    exclude_terms: [desktop, monitor, handheld, motherboard, mainboard, mini pc, handheld console, Xbox Ally, ROG Ally, graphics card, cooling fan, keyboard, mouse, SSD only]
+    equivalents: [laptop]
+  elektronik_laptop_business:
+    label: Laptop Business
+    parent: elektronik_komputasi_personal
+    aliases: [business laptop, laptop bisnis, business notebook]
+    name_terms: [business laptop, laptop business, laptop bisnis, ThinkPad, ThinkBook, Dell Latitude, Latitude laptop, ProBook, EliteBook, ExpertBook, TravelMate]
+    context_terms: [laptop, notebook]
+    exclude_terms: [desktop, monitor, keyboard, dock, docking, mainboard, motherboard, graphics card, cooling fan, heatsink, SSD only]
+    equivalents: [laptop]
+  elektronik_ultrabook:
+    label: Ultrabook
+    parent: elektronik_komputasi_personal
+    aliases: [ultrabooks, thin and light laptops]
+    name_terms: [ultrabook, ZenBook, Yoga Slim, MacBook Air, Acer Swift, Dell XPS 13]
+    context_terms: [laptop, notebook]
+    exclude_terms: [desktop, monitor, keyboard, dock, skin, mainboard, motherboard, graphics card, cooling fan]
+    equivalents: [laptop]
+  elektronik_perangkat_bergerak: {label: Perangkat Bergerak, parent: elektronik, aliases: [mobile devices]}
+  elektronik_smartphone:
+    label: Smartphone
+    parent: elektronik_perangkat_bergerak
+    aliases: [smartphones, smart phone]
+    name_terms: [smartphone, smart phone, iphone, samsung galaxy, google pixel, redmi note, android phone]
+    context_terms: [handphone, ponsel, mobile phone]
+    exclude_terms: [feature phone, basic phone, galaxy tab, galaxy watch, galaxy buds, tablet, watch, buds, holder, case, cover, LCD, screen replacement, headset, earphone, charger, adapter, controller, joystick, power bank, powerbank, motherboard, multimeter, pasta solder, solder paste, action cam, capture card]
+    equivalents: [smartphone]
+  elektronik_handphone:
+    label: Handphone
+    parent: elektronik_perangkat_bergerak
+    aliases: [feature phone, feature phones, basic phone, basic phones]
+    name_terms: [feature phone, basic phone, ponsel fitur, ponsel tombol, keypad phone, Nokia 105, Nokia 110, Nokia 3310]
+    context_terms: [handphone, ponsel, mobile phone]
+    exclude_terms: [smartphone, android, case, cover]
+  elektronik_smart_living: {label: Smart Living & Rumah Tangga, parent: elektronik}
+  elektronik_home_appliances:
+    label: Home Appliances
+    parent: elektronik_smart_living
+    aliases: [household appliances, peralatan rumah tangga]
+    name_terms: [kulkas, refrigerator, AC inverter, inverter air conditioner, air conditioner, mesin cuci, washing machine, dishwasher, mesin pencuci piring]
+    exclude_terms: [compressor, kompresor, remote, filter replacement, roda dudukan, tatakan roda, rak kulkas, cover mesin cuci]
+  elektronik_smart_home_iot:
+    label: Smart Home & IoT
+    parent: elektronik_smart_living
+    aliases: [smart home, home automation]
+    name_terms: [smart plug, smart socket, smart wall switch, smart light switch, zigbee switch, zigbee hub, zigbee gateway, home automation sensor, smart bulb, smart home hub]
+    exclude_terms: [security sensor, door sensor, motion detector, smoke detector]
+  elektronik_imaging_storage_output: {label: "Imaging, Storage & Output", parent: elektronik}
+  elektronik_camera_photography:
+    label: Camera & Photography
+    parent: elektronik_imaging_storage_output
+    aliases: [photography, digital cameras, camera lenses, cameras & photography]
+    name_terms: [DSLR, mirrorless, digital camera, kamera digital, camera lens, lensa kamera, lensa DSLR, lensa mirrorless, action camera, action cam]
+    context_terms: [camera, kamera, lensa, lens]
+    exclude_terms: [cctv, surveillance, thermal, dummy, lens cap, lens cover, lens filter, webcam, adapter, tripod, lens hood, gimbal, cleaning kit, wall mount, desk mount, suction cup mount, mount plate]
+    allow_global: [mount]
+  elektronik_storage_device:
+    label: Storage Device
+    parent: elektronik_imaging_storage_output
+    aliases: [storage devices, data storage, external storage]
+    name_terms: [SSD, NVMe, solid state drive, external HDD, HDD eksternal, hard disk eksternal, NAS, network attached storage, SD card, microSD, memory card]
+    exclude_terms: [cctv, DVR, NVR, laptop, notebook, desktop, mini pc, pc build, thinkpad, vivobook, router, server, enclosure, adapter, card reader, upgrade service, motherboard, mainboard, paket processor, action camera, action cam, kamera wifi]
+    equivalents: [ssd, nas]
+  elektronik_printing_equipment:
+    label: Printing Equipment
+    parent: elektronik_imaging_storage_output
+    aliases: [printers and scanners, printers, printing devices, scanner]
+    name_terms: [printer inkjet, inkjet printer, laser printer, printer laser, printer 3D, 3D printer, printer scanner, multifunction printer, document scanner, scanner dokumen, flatbed scanner, label printer, printer label, receipt printer, printer struk, printer kasir, printer]
+    exclude_terms: [toner, tinta, ink cartridge, cartridge, printhead, print head, kertas, filament, filamen, barcode scanner, mainboard, motherboard, kabel, cable, board printer]
+    equivalents: [document_scanner, label_printer, receipt_printer]
+
+  security_surveillance: {label: Security & Surveillance, aliases: [security and surveillance]}
+  security_visual_monitoring: {label: Pengawasan Visual (Optik & Termal), parent: security_surveillance, aliases: [visual monitoring]}
+  security_cctv:
+    label: CCTV & Surveillance
+    parent: security_visual_monitoring
+    aliases: [cctv, surveillance cameras, cctv cameras, IP Camera, PTZ Camera, DVR, NVR]
+    name_terms: [cctv, ip camera, ip cam, ipcam, ptz camera, kamera pengawas, kamera keamanan, security camera, surveillance camera, DVR, NVR, video recorder CCTV]
+    context_terms: [camera, kamera, recorder, perekam]
+    exclude_terms: [dummy, thermal camera, kamera termal, poe switch, network switch, balun, kabel, cable, konektor, connector, hard disk, HDD, enclosure, junction box, signage, papan, stiker, capture card, capture perekam]
+  security_thermal_camera:
+    label: Thermal Camera
+    parent: security_visual_monitoring
+    aliases: [thermal imaging, thermal cameras, thermal imager]
+    name_terms: [thermal camera, kamera termal, thermal imaging camera, thermal imager, kamera thermal]
+    exclude_terms: [thermometer, termometer, module only, modul sensor]
+  security_perimeter_physical: {label: Proteksi Perimeter & Keamanan Fisik, parent: security_surveillance}
+  security_perimeter_vehicle:
+    label: Perimeter Security & Vehicle Security
+    parent: security_perimeter_physical
+    aliases: [perimeter security, vehicle security]
+    name_terms: [perimeter security, perimeter intrusion detection, infrared beam barrier, photoelectric beam sensor, vehicle security, car alarm, alarm mobil, alarm motor, immobilizer, gps tracker mobil, vehicle GPS tracker]
+    exclude_terms: [dummy, siren only, housing only]
+  security_intrusion_alarm:
+    label: Alarm & Intrusion Alarm
+    parent: security_perimeter_physical
+    aliases: [alarm, intrusion alarm, burglar alarm]
+    name_terms: [intrusion alarm, burglar alarm, anti theft alarm, alarm anti maling, security alarm, alarm system, panic alarm, alarm pintu, sirene alarm, alarm siren]
+    context_terms: [alarm, siren, sirene]
+    exclude_terms: [fire alarm, smoke detector, detektor asap, heat detector, carbon monoxide, alarm mobil, alarm motor, alarm clock, jam alarm, medication alarm]
+  security_fire_detection:
+    label: Fire Detection
+    parent: security_perimeter_physical
+    aliases: [fire alarm, smoke detection, fire detectors]
+    name_terms: [fire alarm, fire detection, smoke detector, smoke alarm, detektor asap, alarm kebakaran, heat detector, detektor panas, flame detector, detektor api, manual call point]
+    exclude_terms: [smoke machine, fog machine, fire extinguisher, flame sensor module, liquid smoke]
+  security_access_control: {label: Kontrol Akses Fisik & Pintu Masuk, parent: security_surveillance}
+  security_electronic_lock:
+    label: Electronic Lock / Locking System
+    parent: security_access_control
+    aliases: [electronic lock, locking system, smart lock, smart door lock, digital lock]
+    name_terms: [electronic lock, electronic door lock, smart door lock, smart lock, digital door lock, digital lock, kunci pintu digital, kunci pintu elektronik, electromagnetic lock, magnetic door lock, electric strike, electric bolt lock, fingerprint door lock]
+    context_terms: [door lock, kunci pintu]
+    exclude_terms: [lock cover, handle only, key blank, kunci cadangan]
+  security_biometric_access:
+    label: Biometric & Biometric Access
+    parent: security_access_control
+    aliases: [biometric, biometric access, biometrics]
+    name_terms: [biometric access, biometric reader, fingerprint access, fingerprint scanner, fingerprint reader, fingerprint attendance, face recognition terminal, akses biometrik, absensi sidik jari, mesin absensi fingerprint]
+    exclude_terms: [door lock, smart lock, masking, fingerprint sensor module, layar, screen protector]
+  security_rfid:
+    label: RFID Access Control
+    parent: security_access_control
+    aliases: [RFID reader, RFID door access]
+    name_terms: [RFID access control, RFID reader, RFID door reader, RFID access, pembaca RFID, akses kontrol RFID]
+    exclude_terms: [card only, RFID blocking, RFID pouch, RFID wallet]
+    exclude_use_terms: [inventory, warehouse, asset tracking, livestock, Arduino, RC522, UART module]
+  security_physical_access:
+    label: Physical Access & Entrance Control
+    parent: security_access_control
+    aliases: [physical access, entrance control, physical access control]
+    name_terms: [physical access control, entrance control, access control panel, door access controller, turnstile, speed gate, barrier gate, kontrol akses pintu, palang parkir, exit button, push to exit]
+    context_terms: [access control, akses kontrol]
+    exclude_terms: [RFID reader, biometric, fingerprint, smart lock, firewall]
+  security_network_cyber: {label: Infrastruktur Jaringan & Pertahanan Siber, parent: security_surveillance, aliases: [network infrastructure]}
+  security_networking:
+    label: Networking Equipment
+    parent: security_network_cyber
+    aliases: [network equipment, networking, network switches, perangkat jaringan]
+    name_terms: [network switch, switch jaringan, ethernet switch, poe switch, managed switch, unmanaged switch, router, access point, wireless AP, wifi mesh, ethernet adapter, network adapter]
+    context_terms: [switch, networking]
+    exclude_terms: [nintendo, hdmi switch, keyboard switch, wall switch, light switch, smart home switch, mechanical switch, exit switch, smart plug, firewall, FortiGate, vehicle, access control]
+    equivalents: [network]
+  security_iot_security:
+    label: IoT & Smart Home Security
+    parent: security_network_cyber
+    aliases: [iot security, smart home security]
+    name_terms: [iot security gateway, smart home security, smart home security hub, smart home security kit, smart door sensor, smart window sensor, zigbee door sensor]
+    exclude_terms: [CCTV, camera, smoke detector, smart plug, smart lock]
+  security_network_firewall:
+    label: Network Firewall
+    parent: security_network_cyber
+    aliases: [firewall, firewall appliance, UTM appliance]
+    name_terms: [network firewall, firewall appliance, next generation firewall, FortiGate, SonicWall, Sophos XGS, UTM appliance, firewall router]
+    context_terms: [firewall]
+    exclude_terms: [software only, license, lisensi, renewal, subscription, windows firewall, mount, bracket, power supply]
+    equivalents: [firewall]
+  security_cyber_defense:
+    label: Cybersecurity & Network Defense
+    parent: security_network_cyber
+    aliases: [cybersecurity, network defense, endpoint security]
+    name_terms: [endpoint protection, endpoint security, endpoint detection and response, network intrusion prevention, network intrusion detection, network defense appliance, SIEM platform, secure web gateway, cybersecurity platform]
+    exclude_terms: [course, training, buku, book, certification, burglar alarm, firewall]
+
 # Kata kunci tambahan yang diaktifkan oleh bukti pada lowongan (skill/deskripsi/kualifikasi).
 # when_terms dicocokkan pada bukti lowongan dan teks lowongan; keyword ditambahkan untuk kategori terkait.
 keyword_modifiers:
