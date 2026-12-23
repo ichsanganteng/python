@@ -5,7 +5,7 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
-from src.products.categories import load_categories
+from src.products.categories import load_categories, padded
 
 
 def open_readonly(path: Path) -> sqlite3.Connection:
@@ -32,6 +32,34 @@ class ProductRepository:
                 sorted(categories),
             )
             return [dict(row) for row in rows]
+
+    def uncategorized_for_recommendation(self, categories: set[str], *, per_category: int) -> list[dict]:
+        """Shortlist recent uncategorized listings with a product function in the title."""
+        config = load_categories()
+        definitions = [category for code in categories if (category := config.get(code)) and category.name_terms]
+        if not definitions or not self.path.is_file():
+            return []
+
+        remaining = {category.code: per_category for category in definitions}
+        products = []
+        with closing(open_readonly(self.path)) as connection:
+            rows = connection.execute("""
+                SELECT source_id, source_product_id, product_name, marketplace, category, brand, price, currency,
+                       description, specifications, product_url, image_url, scraped_at, source_record
+                FROM products WHERE category IS NULL AND product_url IS NOT NULL
+                ORDER BY scraped_at DESC, source_id, source_product_id
+            """)
+            for row in rows:
+                title = padded(row["product_name"])
+                matches = [category for category in definitions if remaining[category.code]
+                           and category.name_matches(title) and not category.excluded(title)]
+                if matches:
+                    products.append(dict(row))
+                    for category in matches:
+                        remaining[category.code] -= 1
+                    if not any(remaining.values()):
+                        break
+        return products
 
     def search(self, category: str | None = None, query: str = "", *, limit: int = 100) -> list[dict]:
         if not self.path.is_file():

@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import math
 import re
+import time
 from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
@@ -56,6 +57,47 @@ def web_url(value: Any) -> str | None:
     except ValueError:
         return None
     return None
+
+
+def product_listing_url(value: Any, *, tokopedia: bool = False) -> str | None:
+    """Keep the source URL for a listing, excluding known browse and search routes."""
+    url = web_url(value)
+    if not url:
+        return None
+    parsed = urlsplit(url)
+    path = [part.casefold() for part in parsed.path.strip("/").split("/")]
+    if not all(path) or path[0] in {"search", "cari", "catalog", "category", "kategori", "graphql"}:
+        return None
+    tokopedia_hosts = {"tokopedia.com", "www.tokopedia.com"}
+    if tokopedia or parsed.hostname in tokopedia_hosts:
+        if (parsed.hostname not in tokopedia_hosts or parsed.scheme != "https" or parsed.port not in {None, 443}
+                or len(path) != 2 or path[0] in {"p", "promo", "help", "blog", "official-store"}
+                or (path[0] == "x" and re.fullmatch(r"p\d+", path[1]))):
+            return None
+    if parsed.hostname in {"plazait.co.id", "www.plazait.co.id"}:
+        if len(path) != 2 or path[0] != "product" or path[1] in {"kategori", "search"}:
+            return None
+    if (parsed.hostname or "").removeprefix("www.").startswith("google."):
+        return None
+    return url
+
+
+def product_image_url(value: Any) -> str | None:
+    """Skip expired image URLs from archived Tokopedia records."""
+    url = web_url(value)
+    if url:
+        for key, expiry in parse_qsl(urlsplit(url).query):
+            if key == "x-expires" and re.fullmatch(r"[0-9]{10}", expiry) and int(expiry) <= time.time():
+                return None
+    return url
+
+
+def product_source_record(value: Any) -> dict[str, Any]:
+    try:
+        record = json.loads(value)
+    except (TypeError, ValueError):
+        return {}
+    return record if isinstance(record, dict) else {}
 
 
 def canonical_url(url: str) -> str:
@@ -186,6 +228,24 @@ def specification_lines(value: str | None) -> tuple[str, ...]:
     if isinstance(parsed, list):
         return tuple(str(item) for item in parsed if item not in (None, "", [], {}))
     return (parsed,) if isinstance(parsed, str) and parsed.strip() else ()
+
+
+_SPECIFICATION_LABEL = re.compile(
+    r"^\s*(?:cpu|processor|prosesor|cinebench r23 multi|r23 multi|ram|system memory|ssd|storage|penyimpanan|"
+    r"gpu|vram|display|layar|screen|resolusi|resolution|panel|port(?:s)?|konektivitas|connectivity)\s*:",
+    re.I,
+)
+
+
+def listing_specifications(product: dict[str, Any]) -> tuple[str, ...]:
+    """Read structured specs and explicitly labeled specs in the seller description."""
+    value = product.get("specifications")
+    if isinstance(value, (dict, list)):
+        value = json.dumps(value, ensure_ascii=False)
+    specs = specification_lines(text(value))
+    description = text(product.get("description")) or ""
+    details = (line.strip() for line in re.split(r"[;\r\n]+", description) if _SPECIFICATION_LABEL.match(line))
+    return tuple(dict.fromkeys((*specs, *details)))
 
 
 def normalize_product(row: dict[str, Any], *, preclassified: bool = False) -> dict[str, Any] | None:

@@ -18,11 +18,16 @@ from src.config import CONFIG_DIR
 from src.products.categories import load_categories, padded, term_in
 from src.products.classification import map_product_category
 from src.products.hardware import HardwareFit, assess_hardware
-from src.products.normalization import specification_lines, words
+from src.products.normalization import listing_specifications, product_listing_url, product_source_record, words
 from src.products.repository import ProductRepository
 
 # Produk yang spesifik CCTV/surveillance hanya relevan bila lowongan memang menyebutnya.
 CCTV_TERMS = ("cctv", "ip camera", "ipcam", "dvr", "nvr", "surveillance", "kamera pengawas")
+DEVICE_TITLE_EXCLUSIONS = {
+    "desktop": ("desktop switch", "access control", "face recognition", "fingerprint", "absensi"),
+    "console_adapter": ("access control", "fingerprint", "face recognition", "attendance", "absensi"),
+    "ups": ("security camera", "smart home security", "ip camera", "ip cam", "nvr", "dvr"),
+}
 
 
 @dataclass(frozen=True)
@@ -127,11 +132,12 @@ def role_needs(analysis) -> list[NeedMatch]:
     if analysis.has_tiers:
         minimum, standard = analysis.requirements
         for category, product in (("laptop", "laptop"), ("desktop", "komputer desktop")):
-            if standard["computer"] in {category, "either"} or minimum["computer"] in {category, "either"}:
+            tiers = tuple(tier for tier in (minimum, standard) if tier["computer"] in {category, "either"})
+            if tiers:
+                keywords = tuple(dict.fromkeys(f"{product} ram {tier['ram_gb']}gb ssd" for tier in reversed(tiers)))
                 matches.append(NeedMatch(
-                    "Komputer untuk " + analysis.role["name"], category, evidence, 100, standard["reason"], (),
-                    (f"{product} ram {standard['ram_gb']}gb ssd",), (),
-                    hardware_tiers=tuple(tier for tier in analysis.requirements if tier["computer"] in {category, "either"}),
+                    "Komputer untuk " + analysis.role["name"], category, evidence, 100, tiers[-1]["reason"], (),
+                    keywords, (), hardware_tiers=tiers,
                 ))
     for device in analysis.devices:
         terms = tuple(term.strip() for term in device["match_terms"].split(";") if term.strip())
@@ -141,23 +147,23 @@ def role_needs(analysis) -> list[NeedMatch]:
 
 
 def match_product_need(product: dict, need: NeedMatch) -> HardwareFit:
+    evidence: tuple[str, ...] = ()
     if need.match_terms:
-        text = _product_search_text(product) if need.category == "monitor" else str(product.get("product_name") or "")
-        text = padded(text)
-        if not any(term_in(text, term) for term in need.match_terms):
-            return HardwareFit(-1, "Fungsi perangkat belum terbukti pada nama produk")
-    return assess_hardware(product, need.hardware_tiers)
-
-
-def _product_search_text(product: dict[str, Any]) -> str:
-    """Gabungkan atribut produk yang relevan untuk validasi kategori."""
-    parts = [
-        product.get("product_name") or "",
-        product.get("brand") or "",
-        product.get("description") or "",
-        *specification_lines(product.get("specifications")),
-    ]
-    return words(" ".join(str(part) for part in parts))
+        title = padded(str(product.get("product_name") or ""))
+        listing = padded(" ".join((title, *listing_specifications(product))))
+        if need.category == "network" and "managed switch" in need.match_terms:
+            if any(term_in(title, term) for term in ("unmanaged", "non managed")):
+                return HardwareFit(-1, "Listing menyebut switch unmanaged untuk kebutuhan switch managed")
+            if term_in(title, "managed") and term_in(title, "switch"):
+                listing += " managed switch "
+        evidence = tuple(term for term in need.match_terms if term_in(listing, term))
+        if not evidence:
+            return HardwareFit(-1, "Fungsi perangkat yang diminta belum terbukti", ("Cari bukti " + " / ".join(need.match_terms),))
+    if need.hardware_tiers:
+        return assess_hardware(product, need.hardware_tiers)
+    details = ("Fungsi pada listing · " + ", ".join(evidence),) if evidence else ()
+    return HardwareFit(0, "Sesuai fungsi perangkat pendukung" if need.keywords_id and not need.specifications
+                       else "Sesuai kategori perangkat", details)
 
 
 def validate_product_for_category(product: dict[str, Any], category: str,
@@ -178,13 +184,8 @@ def validate_product_for_category(product: dict[str, Any], category: str,
     if not definition.legacy:
         if not config.is_active(category):
             return False, "kategori nonaktif"
-        source = {}
-        if product.get("source_record"):
-            try:
-                source = json.loads(product["source_record"])
-            except (TypeError, ValueError):
-                source = {}
-        evidence = {**(source if isinstance(source, dict) else {}), **product,
+        source = product_source_record(product.get("source_record"))
+        evidence = {**source, **product,
                     "source_category": category, "source_subcategory": ""}
         mapping = map_product_category(evidence, preserve_legacy=False, config=config)
         return mapping.code == category, mapping.reason
@@ -194,6 +195,8 @@ def validate_product_for_category(product: dict[str, Any], category: str,
         return False, f"nama produk tidak menyebut {definition.label.lower()}"
     if definition.excluded(name):
         return False, f"fungsi produk tidak sesuai kategori {definition.label.lower()}"
+    if any(term_in(name, term) for term in DEVICE_TITLE_EXCLUSIONS.get(category, ())):
+        return False, "fungsi utama listing berbeda dari perangkat yang dibutuhkan"
     if any(term_in(name, term) for term in CCTV_TERMS):
         if not any(term_in(job_text_value, term) for term in CCTV_TERMS):
             return False, "produk khusus CCTV sedangkan lowongan tidak menyebut CCTV"
@@ -221,12 +224,24 @@ def product_family(product: dict[str, Any]) -> str:
 _product_family = product_family
 
 
+def compare_hardware_tiers(ranked, limit: int) -> list:
+    """Include one verified option per tier when both are available."""
+    if limit >= 2:
+        standard = next((item for item in ranked if item.fit.rank == 2), None)
+        minimum = next((item for item in ranked if item.fit.rank == 1), None)
+        if standard and minimum:
+            return [standard, minimum]
+    return []
+
+
 def needs_text(needs: list[NeedMatch]) -> str:
     return padded(" ".join(evidence for match in needs for evidence in match.job_evidence))
 
 
 def recommend_products(needs: list[NeedMatch], repository: ProductRepository,
-                       limit: int = 4, job: dict[str, Any] | None = None) -> list[ProductRecommendation]:
+                       limit: int = 4, job: dict[str, Any] | None = None,
+                       require_listing: bool = False,
+                       rejected: list[tuple[str, str]] | None = None) -> list[ProductRecommendation]:
     """Rekomendasi dari katalog offline: hanya membaca SQLite lokal, tanpa permintaan jaringan."""
     if not needs or limit <= 0:
         return []
@@ -252,13 +267,30 @@ def recommend_products(needs: list[NeedMatch], repository: ProductRepository,
         )
 
     candidates: list[ProductRecommendation] = []
-    for product in repository.for_categories(codes):
+    products = repository.for_categories(codes)
+    if require_listing:
+        for product in repository.uncategorized_for_recommendation(codes, per_category=max(30, limit * 10)):
+            source = product_source_record(product.get("source_record"))
+            product["category"] = map_product_category({**source, **product}, preserve_legacy=False, config=config).code
+            if product["category"] in codes:
+                products.append(product)
+    for product in products:
         category = product.get("category") or ""
-        if category not in codes or not _valid_product_for_category(product, category, evidence_text):
+        if category not in codes:
+            continue
+        valid, issue = validate_product_for_category(product, category, evidence_text)
+        if not valid:
+            if rejected is not None:
+                rejected.append((product["product_name"], issue))
+            continue
+        if require_listing and not product_listing_url(product.get("product_url"), tokopedia=product.get("source_id") == "tokopedia"):
+            if rejected is not None:
+                rejected.append((product["product_name"], "Tautan listing asli tidak tersedia."))
             continue
 
-        specs = "\n".join(specification_lines(product.get("specifications")))
+        specs = "\n".join(listing_specifications(product))
         product_matches = []
+        reasons = []
         for match in needs:
             if category not in compatible[match.category]:
                 continue
@@ -270,15 +302,21 @@ def recommend_products(needs: list[NeedMatch], repository: ProductRepository,
                 product_matches.append(ProductRecommendation(
                     product, match, tuple(label for label, pattern in match.specifications if pattern.search(specs)), fit,
                 ))
+            else:
+                reasons.append(" · ".join((fit.label, *fit.details)))
         if product_matches:
             candidates.append(min(product_matches, key=sort_key))
+        elif reasons and rejected is not None:
+            rejected.append((product["product_name"], " / ".join(dict.fromkeys(reasons))))
 
     ranked = sorted(candidates, key=sort_key)
 
     # Tahap 1: pilih maksimal satu produk per kategori dan keluarga/fungsi.
-    selected: list[ProductRecommendation] = []
-    used_categories: set[str] = set()
-    used_families: set[str] = set()
+    selected = compare_hardware_tiers(ranked, limit)
+    if len(selected) == limit:
+        return selected
+    used_categories = {item.match.category for item in selected}
+    used_families = {product_family(item.product) for item in selected}
     for candidate in ranked:
         category = candidate.match.category
         if not config.categories[category].legacy:

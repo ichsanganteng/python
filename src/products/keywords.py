@@ -97,8 +97,8 @@ def generate_product_keywords(job: dict[str, Any], needs: list[NeedMatch], *, ma
             return definition.family_of(padded(item.keyword)) if definition else None
 
         first_families = {item.category: family(item) for item in first}
-        additional.sort(key=lambda item: (item.origin != "profil jabatan",
-                                          family(item) == first_families[item.category], item.origin == "kategori"))
+        additional.sort(key=lambda item: (family(item) == first_families[item.category],
+                                          item.origin != "profil jabatan", item.origin == "kategori"))
         result = first + additional
     else:
         result.sort(key=lambda item: -item.priority)

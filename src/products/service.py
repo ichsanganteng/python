@@ -13,6 +13,7 @@ import sqlite3
 import time
 from dataclasses import dataclass, field
 from typing import Any
+from urllib.parse import urlsplit
 
 from src.config import get_path, load_settings
 from src.database.roles import RoleAnalysis, RoleRepository
@@ -20,7 +21,7 @@ from src.nlp.salary_parser import format_rupiah
 from src.products.categories import category_label, load_categories
 from src.products.discovery import external_product_searches, product_search_queries
 from src.products.keywords import ProductKeyword
-from src.products.normalization import specification_lines, web_url
+from src.products.normalization import listing_specifications, product_image_url, product_listing_url, product_source_record, text
 from src.products.recommendation import NeedMatch, job_needs, recommend_products, role_needs
 from src.products.repository import ProductRepository
 from src.utils.time_utils import iso_now
@@ -60,13 +61,14 @@ class ProductCard:
     hardware_evidence: tuple[str, ...] = ()
     taxonomy_category: str | None = None
     seller_name: str | None = None
+    match_level: str = "Partial Match"
 
     @property
     def price_text(self) -> str:
         if self.price is None:
             return "Harga tidak tersedia"
         if not self.currency:
-            return "Mata uang tidak tersedia"
+            return f"{self.price:,.2f} · Mata uang tidak tersedia"
         base = format_rupiah(self.price) if self.currency == "IDR" else f"{self.currency} {self.price:,.2f}"
         if self.price_max and self.price_max > self.price:
             top = format_rupiah(self.price_max) if self.currency == "IDR" else f"{self.currency} {self.price_max:,.2f}"
@@ -129,15 +131,25 @@ def _offline_cards(recommendations, mode: str = MODE_OFFLINE) -> list[ProductCar
     config = load_categories()
     for item in recommendations:
         product = item.product
+        source = product_source_record(product.get("source_record"))
+        url = product_listing_url(product.get("product_url"), tokopedia=product.get("source_id") == "tokopedia")
+        marketplace = product.get("marketplace")
+        seller = text(source.get("seller_name")) or text(source.get("seller"))
+        if url and urlsplit(url).hostname in {"tokopedia.com", "www.tokopedia.com"}:
+            if source.get("_compact") and marketplace and marketplace.casefold() != "tokopedia":
+                seller = seller or marketplace
+            marketplace = "Tokopedia"
+        elif product.get("source_id") == "plaza it":
+            seller = seller or "Plaza IT"
         cards.append(ProductCard(
             name=product["product_name"], category=product["category"], category_label=config.path_label(product["category"]),
-            need=item.match.need, reason=item.reason, mode=mode, price=product.get("price"), currency=product.get("currency"),
-            brand=product.get("brand"), marketplace=product.get("marketplace"), source_name=product.get("marketplace"),
-            product_url=web_url(product.get("product_url")), image_url=web_url(product.get("image_url")),
-            description=product.get("description"), specifications=specification_lines(product.get("specifications")),
+            need=item.match.need, reason=item.match.reason, mode=mode, price=product.get("price"), currency=product.get("currency"),
+            brand=product.get("brand"), marketplace=marketplace, source_name="Katalog Offline (SQLite)", seller_name=seller,
+            product_url=url, image_url=product_image_url(product.get("image_url")),
+            description=product.get("description"), specifications=listing_specifications(product),
             specification_evidence=item.specification_evidence, fetched_at=product.get("scraped_at"),
             evidence=item.match.job_evidence, provider="catalog",
-            hardware_status=item.fit.label, hardware_evidence=item.fit.details,
+            hardware_status=item.fit.label, hardware_evidence=item.fit.details, match_level=item.fit.level,
         ))
     return cards
 
@@ -153,13 +165,14 @@ def _live_cards(recommendations) -> list[ProductCard]:
             need=item.need.need, reason=item.reason, mode=MODE_LIVE, price=product.get("price"),
             price_max=product.get("price_max"), currency=product.get("currency"), brand=product.get("brand"),
             marketplace=product.get("marketplace"), source_name=product.get("source_name"),
-            product_url=web_url(product.get("product_url")), image_url=web_url(product.get("image_url")),
-            description=product.get("description"), specifications=specification_lines(product.get("specifications")),
+            product_url=product_listing_url(product.get("product_url"), tokopedia=product.get("provider") == "tokopedia"),
+            image_url=product_image_url(product.get("image_url")),
+            description=product.get("description"), specifications=listing_specifications(product),
             fetched_at=product.get("fetched_at"), evidence=item.need.job_evidence, score=item.score.total,
             provider=product.get("provider"), availability=product.get("availability"),
             hardware_status=item.fit.label, hardware_evidence=item.fit.details,
             taxonomy_category=product.get("taxonomy_category"),
-            seller_name=product.get("seller_name"),
+            seller_name=product.get("seller_name"), match_level=item.fit.level,
         ))
     return cards
 
@@ -177,8 +190,9 @@ def recommend_offline(job: dict[str, Any], *, repository: ProductRepository | No
                                            fetched_at=iso_now(), search_links=links, role_analysis=analysis)
     repo = repository or ProductRepository(get_path("products_database"))
     limit = int(limit or load_settings().get("products", {}).get("offline_limit", 4))
+    rejected: list[tuple[str, str]] = []
     try:
-        recommendations = recommend_products(needs, repo, limit=limit, job=job)
+        recommendations = recommend_products(needs, repo, limit=limit, job=job, require_listing=True, rejected=rejected)
     except (sqlite3.Error, OSError) as exc:
         return ProductRecommendationResult(MODE_OFFLINE, "catalog_unreadable", f"Katalog produk sedang tidak dapat dibaca: {exc}",
                                            needs=needs, fetched_at=iso_now(), search_links=links, role_analysis=analysis)
@@ -186,11 +200,10 @@ def recommend_offline(job: dict[str, Any], *, repository: ProductRepository | No
     if cards:
         status, message = "success", f"{len(cards)} produk dari katalog lokal (data/products.db)."
     else:
-        status, message = "empty", ("Katalog tidak memiliki produk yang cocok untuk kebutuhan lowongan ini. "
-                                    "Kamu tetap bisa mencari produk dari katalog publik.")
+        status, message = "empty", "Katalog tidak memiliki produk dengan listing asli yang cocok untuk lowongan ini."
     return ProductRecommendationResult(MODE_OFFLINE, status, message, cards=cards, needs=needs, fetched_at=iso_now(),
                                        elapsed_ms=int((time.perf_counter() - started) * 1000), products_found=len(cards),
-                                       search_links=links, role_analysis=analysis)
+                                       search_links=links, role_analysis=analysis, rejected=rejected)
 
 
 def recommend_live(job: dict[str, Any], *, live_service=None, refresh: bool = False, progress=None,

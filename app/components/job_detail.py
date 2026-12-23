@@ -18,7 +18,7 @@ from app.components.ui import badge, location_text, salary_text
 from src.database.roles import RoleAnalysis
 from app.components.product_categories import choose_product_category
 from src.products.categories import category_label, load_categories
-from src.products.normalization import web_url
+from src.products.normalization import product_image_url, product_listing_url, web_url
 from src.products.recommendation import job_skills
 from src.products.service import (
     MODE_LIVE, MODE_OFFLINE, ProductCard, ProductRecommendationResult, analyze_job_role, recommend_for_job,
@@ -33,22 +33,30 @@ def _job_key(job: dict) -> str:
 
 def _show_product(card: ProductCard) -> None:
     with st.container(border=True):
+        st.markdown(f"**{card.match_level}**")
         st.text(card.name)
-        if card.mode == MODE_LIVE and (image := web_url(card.image_url)):
+        if image := product_image_url(card.image_url):
             st.image(image, width=160)
+        else:
+            with st.container(border=True, width=160):
+                st.caption("Gambar tidak tersedia")
         st.text(f'{card.brand or "Merek tidak tersedia"} · {card.price_text}')
-        source = f"Sumber: {card.source_name or card.marketplace or 'tidak diketahui'}"
-        if card.mode == MODE_LIVE:
-            source += f" · Marketplace: {card.marketplace or '-'} · Penjual: {card.seller_name or '-'}"
-        elif card.marketplace and card.marketplace != card.source_name:
-            source += f" · Penjual: {card.marketplace}"
+        st.text(f"Marketplace · {card.marketplace or 'Tidak tersedia'}")
+        st.text(f"Penjual · {card.seller_name or 'Tidak tersedia'}")
+        source = f"Sumber · {card.source_name or 'Tidak tersedia'}"
         if card.fetched_at:
             source += f" · Diambil {card.fetched_at}"
-        st.text(source)
+        st.caption(source)
         st.text(f"{card.category_label} · {card.need}")
+        if url := product_listing_url(card.product_url, tokopedia=card.marketplace == "Tokopedia"):
+            st.link_button("Buka listing asli", url, type="primary")
+            st.caption(url)
+        else:
+            st.caption("Tautan listing asli tidak tersedia.")
         if card.hardware_status:
             st.text(card.hardware_status)
-            st.caption(" · ".join(card.hardware_evidence))
+            for detail in card.hardware_evidence:
+                st.text(f"• {detail}")
         extra = ""
         if card.mode == MODE_LIVE and card.score is not None:
             extra += f" Skor relevansi {card.score:.0f}/100."
@@ -56,23 +64,31 @@ def _show_product(card: ProductCard) -> None:
             extra += " Stok tersedia menurut sumber."
         elif card.availability == "out_of_stock":
             extra += " Stok kosong menurut sumber."
-        st.caption(f"{card.reason} Sinyal lowongan: {', '.join(card.evidence) or '-'}.{extra}")
+        st.caption(f"{card.reason} Sinyal lowongan · {', '.join(card.evidence) or '-'}.{extra}")
         if card.specifications:
             with st.expander("Spesifikasi produk"):
                 st.text("\n".join(card.specifications))
             if card.specification_evidence:
-                st.caption(f'Bukti spesifikasi: {", ".join(card.specification_evidence)}.')
-            elif card.mode == MODE_OFFLINE:
-                st.caption("Spesifikasi yang mendukung kebutuhan ini belum tercantum.")
+                st.caption(f'Bukti spesifikasi · {", ".join(card.specification_evidence)}.')
         else:
-            st.caption("Spesifikasi belum tersedia. Kecocokan berdasarkan kategori perangkat.")
+            st.caption("Spesifikasi listing tidak tersedia.")
         if card.description:
             with st.expander("Deskripsi produk"):
                 st.text(card.description)
-        if url := web_url(card.product_url):
-            st.link_button("Lihat produk di sumber asli", url)
-        else:
-            st.caption("Tautan produk belum tersedia.")
+
+
+def _show_products_by_match(cards: list[ProductCard]) -> None:
+    groups = (
+        ("Minimum", "Minimum", "Memenuhi persyaratan Minimum. Sebagian persyaratan Standard belum terpenuhi atau belum terverifikasi."),
+        ("Standard", "Standard", "Memenuhi persyaratan Standard berdasarkan spesifikasi listing yang dapat diperiksa."),
+        ("Partial Match", "Alternatif dan Partial Match", "Perangkat pendukung yang relevan atau listing dengan spesifikasi yang masih perlu dikonfirmasi."),
+    )
+    for level, title, description in groups:
+        products = [card for card in cards if card.match_level == level]
+        st.markdown(f"#### {title} · {len(products)}")
+        st.caption(description)
+        for card in products:
+            _show_product(card)
 
 
 def _show_role_analysis(analysis: RoleAnalysis) -> None:
@@ -144,9 +160,6 @@ def _show_live_status(result: ProductRecommendationResult, *, displayed: int, re
         with st.expander("Provider yang belum dikonfigurasi"):
             for name, hint in result.unconfigured_providers:
                 st.caption(f"**{name}** — {hint}")
-    if result.rejected:
-        with st.expander(f"Produk ditolak validasi ({len(result.rejected)})"):
-            st.dataframe(pd.DataFrame(result.rejected, columns=["Produk", "Alasan"]), width="stretch", hide_index=True)
     return st.button("🔄 Coba ulang / ambil data terbaru", key=retry_key, help="Mengabaikan cache dan memanggil provider lagi.")
 
 
@@ -201,17 +214,20 @@ def show_product_recommendations(job: dict, data_mode: str | None = None) -> Pro
                 st.session_state[f"{key}::refresh"] = True
                 st.session_state.pop(key, None)
                 st.rerun()
-    for card in cards:
-        _show_product(card)
+    if cards:
+        _show_products_by_match(cards)
+    elif mode == MODE_LIVE:
+        st.info("Pencarian live belum menghasilkan listing produk yang cocok. Lihat status provider di atas.")
+    if result.rejected:
+        with st.expander(f"Produk yang tidak lolos ({len(result.rejected)})"):
+            st.dataframe(pd.DataFrame(result.rejected, columns=["Produk", "Alasan"]), width="stretch", hide_index=True)
 
     if result.search_links:
         st.subheader("Tautan pencarian manual (bukan hasil pengambilan data)")
-        st.caption("Tautan dibuat otomatis dari kebutuhan lowongan dan membuka hasil terbaru di situs penyedia. "
-                   "Ini bukan produk yang berhasil diambil sistem; harga, stok, dan spesifikasi dikonfirmasi di sumber.")
-        for need_label, query, links in result.search_links:
-            with st.container(border=True):
+        with st.expander("Buka pencarian di marketplace"):
+            for need_label, query, links in result.search_links:
                 st.markdown(f"**{need_label}**")
-                st.caption(f"Kata kunci: {query}")
+                st.caption(f"Kata kunci · {query}")
                 cols = st.columns(len(links))
                 for col, (provider, url) in zip(cols, links):
                     col.link_button(provider, url, use_container_width=True)

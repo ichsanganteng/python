@@ -31,7 +31,7 @@ def source(tmp_path):
         db.executemany("INSERT INTO products VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", [
             ("fixture", "1", "Monitor Uji Desain", "Katalog Uji", "https://test.example/monitor?utm_medium=a",
              1500000, "idr", '{"panel":"IPS","color":"99% sRGB","resolusi":"1920 x 1080"}', "2026-12-01"),
-            ("fixture", "2", "Laptop Uji Pengembangan", "Katalog Uji", None,
+            ("fixture", "2", "Laptop Uji Pengembangan", "Katalog Uji", "https://test.example/laptop",
              None, None, None, "2026-12-01"),
             ("fixture", "3", "SSD Uji Penyuntingan", "Katalog Uji", "javascript:alert(1)",
              990000, "IDR", '{"kapasitas":"1 TB","interface":"NVMe"}', "2026-12-01"),
@@ -213,8 +213,9 @@ def test_text_search_and_job_selection(role, expected, tmp_repo, catalog, monkey
     assert "Kualifikasi lowongan uji." in text_items
     assert [item for item in text_items if item in ("Monitor Uji Desain", "Laptop Uji Pengembangan")][0] == expected
     assert any("Harga tidak tersedia" in item for item in text_items)
-    assert any("Spesifikasi belum tersedia" in item.value for item in page.caption)
-    assert any("Tautan produk belum tersedia" in item.value for item in page.caption)
+    assert any("Spesifikasi listing tidak tersedia" in item.value for item in page.caption)
+    links = {link.proto.url for link in page.get("link_button") if link.proto.label == "Buka listing asli"}
+    assert links == {"https://test.example/laptop", "https://test.example/monitor?utm_medium=a"}
 
 
 @pytest.mark.parametrize(("title", "message"), [
@@ -234,3 +235,4 @@ def test_job_detail_remains_available_with_empty_catalog(title, message, source,
     assert not page.exception, [error.value for error in page.exception]
     assert title in [item.value for item in page.text]
     assert any(message in banner.value for banner in page.info)
+    assert not any(link.proto.label == "Buka listing asli" for link in page.get("link_button"))

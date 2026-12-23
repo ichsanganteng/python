@@ -154,10 +154,13 @@ def _specifications(value: Any) -> str | None:
             pass
     pairs: dict[str, str] = {}
     for part in re.split(r"[;\n]", text):
-        if ":" in part:
-            key, item = part.split(":", 1)
-            if key.strip() and item.strip():
-                pairs[key.strip()] = item.strip()
+        if not part.strip():
+            continue
+        key, _, item = part.partition(":")
+        key, item = key.strip(), item.strip()
+        if not key or not item or key in pairs:
+            return text
+        pairs[key] = item
     return json.dumps(pairs, ensure_ascii=False) if pairs else text
 
 

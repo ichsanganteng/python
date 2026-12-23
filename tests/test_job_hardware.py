@@ -193,10 +193,24 @@ def test_master_transaction_rolls_back_all_writes(roles):
 
 def test_product_capacity_uses_cpu_score_and_requires_dedicated_gpu(roles):
     tiers = roles.analyze({"job_title": "Video Editor"}).requirements
-    product = {"product_name": "Laptop RTX 4060 Core i5", "specifications": "RAM: 32 GB\nSSD: 1 TB\nVRAM: 8 GB"}
+    product = {"product_name": "Laptop RTX 4060 Core i5",
+               "specifications": "RAM: 32 GB\nSSD: 1 TB\nVRAM: 8 GB\nLayar Full HD IPS\nUSB 3.2\nHDMI\nFactory calibrated display"}
     assert assess_hardware(product, tiers).rank == 0
     product["specifications"] += "\nCinebench R23 Multi: 13000"
     assert assess_hardware(product, tiers).rank == 2
+    from_description = {
+        "product_name": product["product_name"],
+        "description": "RAM: 32 GB; SSD: 1 TB; VRAM: 8 GB; Layar: Full HD IPS, factory calibrated; "
+                       "Port: USB 3.2 dan HDMI; Cinebench R23 Multi: 13000",
+    }
+    assert assess_hardware(from_description, tiers).level == "Standard"
+    assert assess_hardware({**product, "specifications": product["specifications"].replace("Full HD", "1280x720")}, tiers).rank == -1
+    without_ports = {**product, "specifications": product["specifications"].replace("USB 3.2\nHDMI\n", "")}
+    assert assess_hardware(without_ports, tiers).level == "Partial Match"
+    minimum = {**product, "specifications": product["specifications"].replace("32 GB", "16 GB")}
+    assert assess_hardware(minimum, tiers).level == "Minimum"
+    variant = {**product, "specifications": product["specifications"].replace("32 GB", "32 GB/64 GB")}
+    assert assess_hardware(variant, tiers).level == "Partial Match"
     product["product_name"] = "Laptop Core i7"
     assert assess_hardware(product, tiers).rank == 0
     product["specifications"] = product["specifications"].replace("32 GB", "8 GB")
@@ -210,27 +224,48 @@ def test_recommendation_reads_imported_catalog_and_separates_live(roles, tmp_pat
 
     dataset = _csv(tmp_path / "products.csv", ["product_name", "product_url", "specifications"], [
         ["Laptop Low RAM", "https://store.test/low", "RAM: 4 GB; SSD: 256 GB; R23 Multi: 7000"],
-        ["Laptop Verified", "https://store.test/verified", "RAM: 16 GB; SSD: 512 GB; R23 Multi: 7000"],
+        ["Laptop Verified", "https://store.test/verified", "RAM: 16 GB; SSD: 512 GB; R23 Multi: 7000; Layar 14 inci Full HD; Wi-Fi; USB-C"],
+        ["Laptop Minimum", "https://store.test/minimum", "RAM: 8 GB; SSD: 256 GB; R23 Multi: 4500; Layar 14 inci Full HD; Wi-Fi; USB-C"],
         ["Smartphone Google Pixel", "https://store.test/phone", ""],
         ["Router jaringan kantor", "https://store.test/router", ""],
     ])
-    assert import_products(dataset, source="fixture").inserted == 4
+    assert import_products(dataset, source="fixture").inserted == 5
     job = {"job_title": "Sales Executive"}
     offline = recommend_for_job(job, "offline")
     cards = {card.name: card for card in offline.cards}
-    assert set(cards) == {"Laptop Verified", "Smartphone Google Pixel"}
-    assert cards["Laptop Verified"].hardware_status == "Kapasitas inti memenuhi STANDARD"
+    assert set(cards) == {"Laptop Verified", "Laptop Minimum", "Smartphone Google Pixel"}
+    assert cards["Laptop Verified"].match_level == "Standard"
+    assert cards["Laptop Minimum"].match_level == "Minimum"
+    assert cards["Smartphone Google Pixel"].match_level == "Partial Match"
+    assert "Laptop Low RAM" in dict(offline.rejected)
+    page = AppTest.from_string(
+        'from app.components.job_detail import show_job_detail\nshow_job_detail({"job_title": "Sales Executive"})'
+    ).run()
+    assert not page.exception
+    assert {"#### Minimum · 1", "#### Standard · 1", "#### Alternatif dan Partial Match · 1"} <= {
+        entry.value for entry in page.markdown
+    }
 
     def forbid_catalog(*args):
         raise AssertionError("Live membuka katalog offline")
 
     monkeypatch.setattr(ProductRepository, "for_categories", forbid_catalog)
-    provider = FakeProvider(products=[_product("Laptop Live", "https://online.test/product")])
+    provider = FakeProvider(products=[
+        _product("Laptop Standar Live", "https://online.test/standard",
+                 specifications="RAM: 16 GB; SSD: 512 GB; R23 Multi: 7000; Layar 14 inci Full HD; Wi-Fi; USB-C"),
+        _product("Laptop Minimum Live", "https://online.test/minimum",
+                 specifications="RAM: 8 GB; SSD: 256 GB; R23 Multi: 4500; Layar 14 inci Full HD; Wi-Fi; USB-C"),
+        _product("Laptop Stok Kosong Live", "https://online.test/unavailable", availability="out_of_stock"),
+        _product("Laptop Search Live", "https://online.test/search?q=laptop"),
+    ])
     live = recommend_for_job(job, "live", live_service=_service(tmp_path, provider))
-    assert live.cards and all(card.name == "Laptop Live" for card in live.cards)
-    assert live.cards[0].hardware_status == "Spesifikasi inti belum terverifikasi"
+    assert {card.product_url: card.match_level for card in live.cards} == {
+        "https://online.test/standard": "Standard", "https://online.test/minimum": "Minimum",
+    }
+    assert "Laptop Stok Kosong Live" in dict(live.rejected)
+    assert "Laptop Search Live" in dict(live.rejected)
     with closing(sqlite3.connect(tmp_path / "products.db")) as conn:
-        assert conn.execute("SELECT COUNT(*) FROM products").fetchone()[0] == 4
+        assert conn.execute("SELECT COUNT(*) FROM products").fetchone()[0] == 5
 
 
 def test_ui_master_preview_commit_and_fail_closed(roles, tmp_path, monkeypatch):

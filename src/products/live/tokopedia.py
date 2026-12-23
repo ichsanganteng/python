@@ -15,20 +15,16 @@ from src.products.live.base import (
     STATUS_BLOCKED, STATUS_FAILED, STATUS_NOT_CONFIGURED, STATUS_RATE_LIMITED, STATUS_SKIPPED,
     STATUS_SUCCESS, BaseProductProvider, LiveProduct, ProviderResult, classify_exception,
 )
-from src.products.normalization import currency_from_text, normalize_product, parse_price_range, price_value, text, web_url
+from src.products.normalization import (
+    currency_from_text, normalize_product, parse_price_range, price_value, product_listing_url, text, web_url,
+)
 from src.scraper.http_client import retry_after_seconds
 from src.utils.time_utils import iso_now
 
 
 def normalize_tokopedia_product(row: dict, keyword: str, fetched_at: str) -> LiveProduct | None:
-    url = web_url(row.get("product_url"))
+    url = product_listing_url(row.get("product_url"), tokopedia=True)
     if not url:
-        return None
-    parsed = urlsplit(url)
-    path = parsed.path.strip("/").split("/")
-    if (parsed.scheme != "https" or parsed.hostname not in {"www.tokopedia.com", "tokopedia.com"}
-            or parsed.port not in {None, 443} or len(path) != 2 or not all(path)
-            or path[0].lower() in {"search", "graphql"}):
         return None
     product_id = row.get("product_id")
     product_id = str(product_id) if type(product_id) is int else text(product_id)

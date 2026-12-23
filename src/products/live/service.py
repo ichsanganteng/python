@@ -20,9 +20,9 @@ from src.products.live.base import (
     BaseProductProvider, ProviderResult,
 )
 from src.products.live.cache import LiveProductCache
-from src.products.normalization import product_category
+from src.products.normalization import product_category, product_listing_url
 from src.products.quality import ProductScore, dedupe_products, score_product, validate_candidate
-from src.products.recommendation import NeedMatch, job_text, match_product_need, product_family
+from src.products.recommendation import NeedMatch, compare_hardware_tiers, job_text, match_product_need, product_family
 from src.utils.logging_config import get_logger
 from src.utils.time_utils import iso_now
 
@@ -242,6 +242,12 @@ class LiveProductService:
                 by_name = product_category(record.get("product_name") or "", config=config)
                 if result.category not in taxonomy_needs and by_name in category_needs and by_name != record["category"]:
                     record["category"] = by_name
+                if product.availability == "out_of_stock":
+                    rejected.append((product.product_name, "Stok kosong menurut sumber."))
+                    continue
+                if not product_listing_url(record["product_url"], tokopedia=product.provider == "tokopedia"):
+                    rejected.append((product.product_name, "URL produk tidak valid atau bukan tautan listing asli."))
+                    continue
                 ok, reason = validate_candidate(record, record["category"], text)
                 if not ok:
                     rejected.append((record.get("product_name") or "(tanpa nama)", reason))
@@ -270,8 +276,8 @@ class LiveProductService:
                                       -item.score.total, -item.need.priority, item.product["product_name"].casefold()))
 
         # Keberagaman: satu produk per keluarga; kategori digilir sesuai prioritas kebutuhan, lalu sisa kuota per skor.
-        selected: list[LiveRecommendation] = []
-        used_families: set[str] = set()
+        selected = compare_hardware_tiers(scored, limit)
+        used_families = {product_family(item.product) for item in selected}
         by_category: dict[str, list[LiveRecommendation]] = {}
         for item in scored:
             by_category.setdefault(item.need.category, []).append(item)
