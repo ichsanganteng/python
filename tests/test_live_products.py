@@ -7,7 +7,7 @@ import pytest
 import requests
 
 from src.products.live.base import (
-    STATUS_BLOCKED, STATUS_FAILED, STATUS_NOT_CONFIGURED, STATUS_SUCCESS, STATUS_TIMEOUT, BaseProductProvider,
+    STATUS_BLOCKED, STATUS_FAILED, STATUS_NOT_CONFIGURED, STATUS_RATE_LIMITED, STATUS_SUCCESS, STATUS_TIMEOUT, BaseProductProvider,
     LiveProduct, ProviderResult,
 )
 from src.products.live.cache import LiveProductCache
@@ -104,6 +104,23 @@ def test_plazait_provider_parses_fixture_and_filters_by_keyword(monkeypatch, fix
     result = provider.search("ssd portable samsung", "ssd", limit=5)
     assert result.status == STATUS_SUCCESS and result.products[0].product_name.startswith("Samsung")
     assert result.request_url.startswith("https://www.plazait.co.id/product/kategori/?kategori_path=")
+
+
+def test_plazait_stops_after_rate_limit(monkeypatch):
+    provider = PlazaITProvider(rate_limit_sec=0)
+    response = requests.Response()
+    response.status_code = 429
+    response.headers["Retry-After"] = "60"
+    requests_sent = []
+
+    def get(*args, **kwargs):
+        requests_sent.append(1)
+        return response
+
+    monkeypatch.setattr(provider.client.session, "get", get)
+    assert provider.search("laptop lenovo", "laptop").status == STATUS_RATE_LIMITED
+    assert provider.search("laptop hp", "laptop").status == STATUS_RATE_LIMITED
+    assert len(requests_sent) == 1
 
 
 # --------------------------------------------------------------------------- layanan live

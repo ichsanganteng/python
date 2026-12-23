@@ -19,7 +19,7 @@ Tujuan proyek: (1) pipeline end-to-end Speech Recognition → NLP → Web Scrapi
 - Recommendation engine lowongan: TF-IDF + Cosine Similarity + Weighted Scoring, filter wajib, kategori relevansi, alasan, baseline.
 - **Rekomendasi perangkat berdasarkan jabatan** menggunakan 15 kategori dan 124 jabatan di SQLite. Detail lowongan menampilkan profil skill dan software, spesifikasi MINIMUM dan STANDARD, perangkat pendukung, serta alasan per produk. Admin dapat menambah, mengubah, menonaktifkan dan memetakan jabatan.
 - **Generator kata kunci produk dinamis** (Indonesia/Inggris, spesifik, tanpa duplikat, dipicu bukti lowongan seperti "mikrotik" → `router mikrotik`).
-- **Provider produk live** dengan adapter terpisah: Plaza IT (toko komputer resmi, HTML server-side yang diizinkan robots.txt, tanpa API key), Google Shopping via SerpAPI / Serper.dev (API key), eBay Browse API (API resmi, key). Setiap produk memuat nama, harga, sumber, URL, gambar (bila ada), deskripsi (bila ada), waktu pengambilan, kategori.
+- **Provider produk live** memakai Tokopedia sebagai sumber utama melalui feed berizin. Plaza IT adalah sumber sekunder. Google Shopping via SerpAPI atau Serper.dev dan eBay Browse API tersedia melalui konfigurasi opsional.
 - **Validasi dan ranking produk**: nama harus menyebut jenis perangkat, aksesori/suku cadang ditolak, CCTV hanya bila lowongan menyebut CCTV, capture card bukan laptop, detektor asap bukan monitor; URL/harga/mata uang divalidasi; duplikat (URL kanonis, nama+toko) dibuang; skor fungsi/skill/deskripsi/kelengkapan/kualitas sumber dengan alasan per produk; keberagaman per keluarga produk.
 - **Caching live** (SQLite terpisah `data/cache/`, TTL 6 jam, maks. 400 entri), timeout per permintaan, penanganan error per provider, tombol **Coba ulang / ambil data terbaru**.
 - UI Streamlit 10 halaman: Dashboard, Pencarian Suara, Rekomendasi Lowongan (detail + produk), Database Lowongan, **Katalog Produk** (status katalog offline, provider, cache, panduan impor), **Admin Data** (impor XLSX/CSV dengan preview dan konfirmasi, riwayat impor, statistik database, template, unduh cadangan), Riwayat Pencarian, Evaluasi Model, Pengujian UAT, Tentang Aplikasi. Indikator mode: *Offline: Dataset lokal aktif* / *Live: Live data aktif*.
@@ -37,7 +37,7 @@ Suara / Unggah / Teks → Speech Recognition (Faster-Whisper) → NLP (intent + 
                                                                                    ▼
    Master jabatan SQLite → profil MINIMUM/STANDARD + perangkat pendukung → kata kunci produk
    ├─ OFFLINE: ProductRepository(data/products.db) → validasi → ranking → kartu produk
-   └─ LIVE   : LiveProductService → cache TTL → provider [Plaza IT | SerpAPI | Serper | eBay]
+   └─ LIVE   : LiveProductService → Tokopedia (feed berizin) → Plaza IT dan provider opsional
                → validasi → dedup → skor → kartu produk + status per sumber + coba ulang
 ```
 
@@ -61,7 +61,7 @@ voicejob-ai/
 │   ├── database/             # schema.sql, connection, repository, maintenance (backup/laporan), job_import, bundle
 │   ├── products/             # categories, normalization, recommendation, keywords, quality, service (pemilih mode),
 │   │   │                     # importer, dataset_import, optimize, repository, discovery (tautan pencarian), tech_scraper_bridge
-│   │   └── live/             # base, cache, plazait, serpapi_shopping, serper_shopping, ebay_browse, service
+│   │   └── live/             # tokopedia, plazait, serpapi_shopping, serper_shopping, ebay_browse, cache, service
 │   ├── evaluation/ · utils/  # evaluasi modul; logging, teks, waktu, excel, datasets (pembaca CSV/JSON/XLSX), db_sync
 │   └── config.py
 ├── config/                   # settings.yaml (paths, scraper, products.live), scoring_weights.yaml,
@@ -115,18 +115,19 @@ python scripts\run_evaluation.py --modules nlp scraper
 ### Offline — *Dataset lokal aktif*
 
 - Lowongan dibaca dari `data/voicejob.db` (tabel `jobs`, skema `src/database/schema.sql`); produk dari `data/products.db` (tabel `products`, skema `database/products.sql`). Lokasi dapat diubah lewat `VOICEJOB_DB_PATH` / `VOICEJOB_PRODUCTS_DB_PATH`.
-- Tidak ada permintaan jaringan: tes `tests/test_data_mode_separation.py` memblokir `requests`/`socket` dan memastikan jalur offline tetap berjalan; objek provider live tidak pernah dibuat.
+- Tes `tests/test_data_mode_separation.py` memblokir `requests`/`socket` dan memastikan jalur rekomendasi offline tetap berjalan.
 - Bila tidak ada produk yang cocok, halaman menampilkan pesan dan tautan pencarian manual (ditandai bukan hasil pengambilan).
 - Memperbarui dataset: impor file anggota tim (bagian berikut), `scripts/run_scraper.py` (lowongan), atau bundel database tim. Backup: `python scripts\backup_db.py --keep 10` (lowongan); katalog produk dicadangkan otomatis oleh importer/optimasi ke `backups/`.
 
-### Live — *Live data aktif*
+### Live — *Pencarian online*
 
 - Lowongan: adapter online (`sources` di pengaturan pencarian). Hasil baru digabung dengan lowongan tersimpan yang relevan; aplikasi menampilkan jumlah lowongan yang benar-benar diambil online dan **memperingatkan** bila scraping tidak menghasilkan lowongan baru (kandidat berasal dari data tersimpan).
-- Produk: `LiveProductService` memanggil provider aktif untuk setiap kata kunci. Provider dan dasar aksesnya:
+- Produk diambil oleh `LiveProductService` berdasarkan kata kunci dari kebutuhan perangkat lowongan.
 
 | Provider | Butuh key | Dasar akses |
 |---|---|---|
-| Plaza IT (plazait.co.id) | tidak | robots.txt mengizinkan halaman kategori/produk; pencarian situs dilarang → disaring lokal; JSON-LD Product; jeda 2 s; cache 6 jam |
+| Tokopedia (utama) | `VOICEJOB_TOKOPEDIA_FEED_URL` dan `VOICEJOB_TOKOPEDIA_FEED_TOKEN` | Feed yang mendapat izin pencarian dan penayangan produk. Belum terverifikasi di instalasi ini. |
+| Plaza IT (sekunder) | tidak | Halaman kategori/produk sesuai robots.txt, penyaringan kata kunci lokal, JSON-LD Product, jeda 2 detik, cache 6 jam |
 | Google Shopping (SerpAPI) | `VOICEJOB_SERPAPI_KEY` | API resmi pihak ketiga, `gl=id`, `hl=id` |
 | Google Shopping (Serper.dev) | `VOICEJOB_SERPER_API_KEY` | API `POST /shopping` |
 | eBay Browse API | `VOICEJOB_EBAY_CLIENT_ID` + `VOICEJOB_EBAY_CLIENT_SECRET` | API resmi marketplace (OAuth client credentials) |
@@ -175,7 +176,7 @@ Deployment: [docs/deployment/panduan_deployment.md](docs/deployment/panduan_depl
 | Gejala | Penyebab umum | Solusi |
 |---|---|---|
 | `No Python at ...` saat menjalankan `.venv` | venv dibuat di komputer lain | buat ulang venv atau perbaiki `home =` di `.venv\pyvenv.cfg` |
-| Produk live "belum dikonfigurasi" | API key kosong | isi `.env`; Plaza IT tetap aktif tanpa key |
+| Produk live "belum dikonfigurasi" | Endpoint feed atau kredensial belum tersedia | Isi `.env` sesuai provider. Plaza IT dapat dikonfigurasi tanpa key. |
 | Produk live `failed` / `blocked` | jaringan putus / sumber menolak | tekan Coba ulang; cek `logs/app.log`; pilih mode offline |
 | Produk offline kosong | katalog belum berisi produk kerja berkategori | impor dataset produk (`scripts/import_products.py`) |
 | Scraping lowongan `failed` | internet / sumber / struktur berubah | mode offline; perbarui adapter bila `structure_warning` |
@@ -183,7 +184,7 @@ Deployment: [docs/deployment/panduan_deployment.md](docs/deployment/panduan_depl
 
 ## Keterbatasan sistem
 
-Kalibrr tanpa pagination server-side; Dealls via sitemap; Karirhub tanpa pencarian kata kunci (filter judul); Remotive belasan lowongan; JobStreet/Glints/Karir Jakarta tidak dipakai karena ToS/robots. Produk live: satu toko tanpa key (Plaza IT) + API berbayar/berkuota opsional; marketplace besar Indonesia melarang pencarian oleh robot sehingga hanya disediakan tautan pencarian manual. Kamus NLP rule-based; WER bergantung audio; bobot/ambang rekomendasi adalah rancangan awal; skor relevansi bukan probabilitas diterima.
+Kalibrr tanpa pagination server-side; Dealls via sitemap; Karirhub tanpa pencarian kata kunci (filter judul); Remotive belasan lowongan; JobStreet/Glints/Karir Jakarta tidak dipakai karena ToS/robots. Tokopedia membutuhkan feed berizin, Plaza IT memiliki cakupan satu toko, dan provider tambahan mengikuti kuota akun. Kamus NLP rule-based; WER bergantung audio; bobot dan ambang rekomendasi adalah rancangan awal.
 
 ## Keamanan akses
 

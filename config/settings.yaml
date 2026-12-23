@@ -81,6 +81,10 @@ products:
     cache_ttl_minutes: 360         # hasil provider disimpan sementara (cache terpisah dari products.db)
     cache_max_entries: 400         # batas jumlah entri cache; entri terlama dihapus
     providers:
+      # Provider utama. Memerlukan feed berizin; diatur melalui .env.
+      tokopedia:
+        enabled: true
+        max_pages: 2               # halaman feed per kata kunci (maks. 5)
       # Toko IT Indonesia (plazait.co.id). robots.txt mengizinkan halaman kategori /product/kategori/
       # (pencarian /product/search/ dan ?q= dilarang, sehingga penyaringan kata kunci dilakukan lokal).
       plazait:

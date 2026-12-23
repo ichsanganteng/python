@@ -34,7 +34,7 @@ def test_live_mode_shows_provider_status_and_retry(catalog, tmp_path, monkeypatc
     assert not page.exception, [e.value for e in page.exception]
     texts = [t.value for t in page.text]
     assert "Laptop Live Provider" in texts and "Laptop Katalog Lokal" not in texts
-    assert any("Live data aktif" in m.value for m in page.markdown)
+    assert any("MODE LIVE" in m.value for m in page.markdown)
     labels = [m.label for m in page.metric]
     assert {"Status pengambilan", "Produk ditemukan", "Produk ditampilkan", "Waktu pengambilan"} <= set(labels)
     assert any("Sumber fake" in str(df.value.to_dict()) for df in page.dataframe)

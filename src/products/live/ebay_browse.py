@@ -87,9 +87,8 @@ class EbayBrowseProvider(BaseProductProvider):
             price = item.get("price") or {}
             image = item.get("image") or {}
             seller = item.get("seller") or {}
-            marketplace = f"eBay · {seller.get('username')}" if seller.get("username") else "eBay"
             products.append(LiveProduct(
-                provider=self.code, source_name=self.name, marketplace=marketplace,
+                provider=self.code, source_name=self.name, marketplace="eBay", seller_name=seller.get("username"),
                 product_name=name, product_url=url, price=price_value(price.get("value")),
                 currency=(price.get("currency") or None), image_url=web_url(image.get("imageUrl")),
                 description=item.get("shortDescription") or None, category=category, keyword=keyword,

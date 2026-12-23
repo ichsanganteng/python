@@ -8,6 +8,7 @@ Tautan pencarian marketplace tetap disediakan sebagai fitur tambahan dan dibedak
 from __future__ import annotations
 
 import hashlib
+import time
 
 import pandas as pd
 import streamlit as st
@@ -37,7 +38,9 @@ def _show_product(card: ProductCard) -> None:
             st.image(image, width=160)
         st.text(f'{card.brand or "Merek tidak tersedia"} · {card.price_text}')
         source = f"Sumber: {card.source_name or card.marketplace or 'tidak diketahui'}"
-        if card.marketplace and card.marketplace != card.source_name:
+        if card.mode == MODE_LIVE:
+            source += f" · Marketplace: {card.marketplace or '-'} · Penjual: {card.seller_name or '-'}"
+        elif card.marketplace and card.marketplace != card.source_name:
             source += f" · Penjual: {card.marketplace}"
         if card.fetched_at:
             source += f" · Diambil {card.fetched_at}"
@@ -117,15 +120,16 @@ def _show_role_analysis(analysis: RoleAnalysis) -> None:
                 st.caption(device["reason"])
 
 
-def _show_live_status(result: ProductRecommendationResult, *, retry_key: str) -> bool:
+def _show_live_status(result: ProductRecommendationResult, *, displayed: int, retry_key: str) -> bool:
     """Status pengambilan data live. Mengembalikan True bila pengguna menekan tombol coba ulang."""
     m1, m2, m3, m4 = st.columns(4)
     m1.metric("Status pengambilan", {"success": "Berhasil", "partial": "Sebagian", "empty": "Tidak ada hasil",
                                      "failed": "Gagal", "no_provider": "Tanpa provider", "no_needs": "Tidak ada kebutuhan",
                                      "disabled": "Nonaktif"}.get(result.status, result.status))
     m2.metric("Produk ditemukan", result.products_found)
-    m3.metric("Produk ditampilkan", len(result.cards))
+    m3.metric("Produk ditampilkan", displayed)
     m4.metric("Waktu pengambilan", f"{result.elapsed_ms / 1000:.1f} s")
+    st.text("Provider berhasil mengambil produk · " + (", ".join(result.providers_active) or "Belum ada"))
     st.caption(f"Diambil {format_wib(result.fetched_at) if result.fetched_at else '-'} WIB · "
                f"{result.from_cache_count} respons dari cache · {result.duplicates} duplikat dibuang · "
                f"{len(result.rejected)} produk ditolak validasi relevansi.")
@@ -135,7 +139,7 @@ def _show_live_status(result: ProductRecommendationResult, *, retry_key: str) ->
     if result.provider_rows:
         st.dataframe(pd.DataFrame(result.provider_rows), width="stretch", hide_index=True)
     if result.failed_sources:
-        st.error("Sumber yang gagal diakses: " + ", ".join(result.failed_sources) + ". Hasil di bawah hanya dari sumber yang berhasil.")
+        st.error("Sumber yang mengalami kegagalan: " + ", ".join(result.failed_sources) + ".")
     if result.unconfigured_providers:
         with st.expander("Provider yang belum dikonfigurasi"):
             for name, hint in result.unconfigured_providers:
@@ -156,26 +160,26 @@ def show_product_recommendations(job: dict, data_mode: str | None = None) -> Pro
         st.markdown(badge("MODE OFFLINE · Dataset lokal aktif (data/products.db)", "offline"), unsafe_allow_html=True)
         result = recommend_for_job(job, MODE_OFFLINE, analysis=analysis)
     else:
-        st.markdown(badge("MODE LIVE · Live data aktif (provider online)", "live"), unsafe_allow_html=True)
+        st.markdown(badge("MODE LIVE · Pencarian produk online", "live"), unsafe_allow_html=True)
         key = f"product_live_result::{_job_key(job)}"
+        live_service = state.get_live_service()
         version = repr((analysis, job)), load_categories()
         refresh = bool(st.session_state.pop(f"{key}::refresh", False))
         cached = st.session_state.get(key)
-        result = cached[1] if not refresh and cached and cached[0] == version else None
+        result = cached[1] if (not refresh and cached and len(cached) == 3 and cached[0] == version
+                               and cached[2] > time.monotonic()) else None
         if result is None:
             with st.status("Mengambil produk dari sumber online…", expanded=False) as status:
                 def on_progress(message: str, fraction: float) -> None:
                     status.update(label=f"Mengambil produk dari sumber online… {message} ({fraction:.0%})")
 
-                result = recommend_for_job(job, MODE_LIVE, refresh=refresh, live_service=state.get_live_service(),
+                result = recommend_for_job(job, MODE_LIVE, refresh=refresh, live_service=live_service,
                                            progress=on_progress, analysis=analysis)
                 status.update(label=f"Pengambilan data live selesai: {result.message}",
                               state="complete" if result.ok else "error")
-            st.session_state[key] = (version, result)
-        if _show_live_status(result, retry_key=f"{key}::retry"):
-            st.session_state[f"{key}::refresh"] = True
-            st.session_state.pop(key, None)
-            st.rerun()
+            ttl = max(1, int(live_service.cfg.get("cache_ttl_minutes", 360))) * 60
+            st.session_state[key] = (version, result, time.monotonic() + ttl)
+        live_status = st.container()
 
     if result.status in {"no_needs", "empty", "catalog_unreadable", "disabled"}:
         (st.warning if result.status == "catalog_unreadable" else st.info)(result.message)
@@ -190,9 +194,15 @@ def show_product_recommendations(job: dict, data_mode: str | None = None) -> Pro
     codes = {code for card in result.cards for code in (card.category, card.taxonomy_category) if code}
     selected = choose_product_category(f"job_products_{mode}_{_job_key(job)}", codes) if codes else None
     matches = load_categories().descendants(selected) if selected else set()
-    for card in result.cards:
-        if not selected or card.category in matches or card.taxonomy_category in matches:
-            _show_product(card)
+    cards = [card for card in result.cards if not selected or card.category in matches or card.taxonomy_category in matches]
+    if mode == MODE_LIVE:
+        with live_status:
+            if _show_live_status(result, displayed=len(cards), retry_key=f"{key}::retry"):
+                st.session_state[f"{key}::refresh"] = True
+                st.session_state.pop(key, None)
+                st.rerun()
+    for card in cards:
+        _show_product(card)
 
     if result.search_links:
         st.subheader("Tautan pencarian manual (bukan hasil pengambilan data)")

@@ -58,17 +58,19 @@ def generate_product_keywords(job: dict[str, Any], needs: list[NeedMatch], *, ma
     for category, need in best_by_category.items():
         definition = config.get(category)
         candidates: list[tuple[str, str, str]] = []  # (keyword, language, origin)
-        if need.hardware_tiers or need.match_terms:
-            candidates.extend((kw, "id", "profil jabatan") for kw in need.keywords_id)
-        for other in needs:
-            if other is not need and other.category == category and other.match_terms:
-                candidates.extend((kw, "id", "profil jabatan") for kw in other.keywords_id)
+        evidence_keywords: list[tuple[str, str, str]] = []
         for modifier in load_modifiers():
             if modifier.get("category") != category:
                 continue
             triggers = [term for term in modifier.get("when_terms") or [] if term_in(text, term)]
             if triggers:
-                candidates.append((str(modifier["keyword"]), str(modifier.get("language") or "id"), f"bukti: {triggers[0]}"))
+                evidence_keywords.append((str(modifier["keyword"]), str(modifier.get("language") or "id"), f"bukti: {triggers[0]}"))
+        for profile in (item for item in needs if item.category == category and (item.hardware_tiers or item.match_terms)):
+            modifier = next(((kw, language) for kw, language, _ in evidence_keywords
+                             if any(term_in(padded(kw), term) for term in profile.match_terms)), None)
+            profile_keywords = [modifier] if modifier else [(kw, "id") for kw in profile.keywords_id]
+            candidates.extend((kw, language, "profil jabatan") for kw, language in profile_keywords)
+        candidates += evidence_keywords
         candidates += [(kw, "id", "aturan") for kw in need.keywords_id]
         candidates += [(kw, "en", "aturan") for kw in need.keywords_en]
         if definition is not None:
@@ -87,8 +89,17 @@ def generate_product_keywords(job: dict[str, Any], needs: list[NeedMatch], *, ma
             if taken >= max_per_category:
                 break
     if any(need.hardware_tiers or need.match_terms for need in needs):
-        result = [items[index] for index in range(max_per_category)
-                  for items in by_category.values() if index < len(items)]
+        first = [items[0] for items in by_category.values()]
+        additional = [item for items in by_category.values() for item in items[1:]]
+
+        def family(item: ProductKeyword) -> str | None:
+            definition = config.get(item.category)
+            return definition.family_of(padded(item.keyword)) if definition else None
+
+        first_families = {item.category: family(item) for item in first}
+        additional.sort(key=lambda item: (item.origin != "profil jabatan",
+                                          family(item) == first_families[item.category], item.origin == "kategori"))
+        result = first + additional
     else:
         result.sort(key=lambda item: -item.priority)
     return result[:max_total]

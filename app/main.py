@@ -43,8 +43,7 @@ with st.sidebar:
     if mode == "offline":
         st.caption("🟠 Offline: Dataset lokal aktif — lowongan dan produk dibaca dari SQLite, tanpa akses internet.")
     else:
-        st.caption("🟢 Live: Live data aktif — lowongan dan produk diambil dari sumber online; "
-                   "kegagalan sumber dilaporkan apa adanya.")
+        st.caption("🟢 Live: Pencarian lowongan dan produk melalui sumber online.")
     st.divider()
 nav = st.navigation(pages)
 nav.run()

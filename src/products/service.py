@@ -28,7 +28,7 @@ from src.utils.logging_config import get_logger
 
 MODE_OFFLINE = "offline"
 MODE_LIVE = "live"
-MODE_LABELS = {MODE_OFFLINE: "Dataset lokal aktif", MODE_LIVE: "Live data aktif"}
+MODE_LABELS = {MODE_OFFLINE: "Dataset lokal aktif", MODE_LIVE: "Pencarian online"}
 logger = get_logger("products.recommendation")
 
 
@@ -59,6 +59,7 @@ class ProductCard:
     hardware_status: str = ""
     hardware_evidence: tuple[str, ...] = ()
     taxonomy_category: str | None = None
+    seller_name: str | None = None
 
     @property
     def price_text(self) -> str:
@@ -84,6 +85,7 @@ class ProductRecommendationResult:
     provider_rows: list[dict[str, Any]] = field(default_factory=list)
     failed_sources: list[str] = field(default_factory=list)
     unconfigured_providers: list[tuple[str, str]] = field(default_factory=list)
+    providers_active: list[str] = field(default_factory=list)
     fetched_at: str = ""
     elapsed_ms: int = 0
     from_cache_count: int = 0
@@ -157,6 +159,7 @@ def _live_cards(recommendations) -> list[ProductCard]:
             provider=product.get("provider"), availability=product.get("availability"),
             hardware_status=item.fit.label, hardware_evidence=item.fit.details,
             taxonomy_category=product.get("taxonomy_category"),
+            seller_name=product.get("seller_name"),
         ))
     return cards
 
@@ -203,7 +206,8 @@ def recommend_live(job: dict[str, Any], *, live_service=None, refresh: bool = Fa
     return ProductRecommendationResult(
         MODE_LIVE, result.status, result.message, cards=_live_cards(result.recommendations), needs=needs,
         keywords=result.keywords, provider_rows=result.provider_rows(), failed_sources=result.failed_sources,
-        unconfigured_providers=result.providers_unconfigured, fetched_at=result.fetched_at, elapsed_ms=result.elapsed_ms,
+        unconfigured_providers=result.providers_unconfigured, providers_active=result.providers_active,
+        fetched_at=result.fetched_at, elapsed_ms=result.elapsed_ms,
         from_cache_count=result.from_cache_count, products_found=result.products_found, rejected=result.rejected,
         duplicates=result.duplicates, search_links=links, role_analysis=analysis,
     )

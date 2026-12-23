@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 
 import requests
 
@@ -22,6 +24,24 @@ class ScraperBlockedError(RuntimeError):
     """Server menolak akses (403/401). Tidak boleh dilewati dengan cara apa pun."""
 
 
+class ScraperRateLimitedError(RuntimeError):
+    """Server meminta klien menunggu sebelum mengirim permintaan berikutnya."""
+
+
+def retry_after_seconds(value: str | None) -> float:
+    if value and value.isascii() and value.isdecimal() and len(value) < 12:
+        return float(value)
+    if value:
+        try:
+            until = parsedate_to_datetime(value)
+            if until.tzinfo is None:
+                until = until.replace(tzinfo=timezone.utc)
+            return max(0, (until - datetime.now(timezone.utc)).total_seconds())
+        except (TypeError, ValueError, OverflowError):
+            pass
+    return 60
+
+
 @dataclass
 class RequestStats:
     requests_made: int = 0
@@ -38,7 +58,7 @@ class HttpClient:
 
     def __init__(self, rate_limit_sec: float | None = None, timeout_sec: float | None = None,
                  max_retries: int | None = None, backoff_factor: float | None = None,
-                 user_agent: str | None = None) -> None:
+                 user_agent: str | None = None, stop_on_rate_limit: bool = False) -> None:
         cfg = load_settings()["scraper"]
         self.rate_limit_sec = float(cfg["rate_limit_sec"] if rate_limit_sec is None else rate_limit_sec)
         self.timeout_sec = float(cfg["request_timeout_sec"] if timeout_sec is None else timeout_sec)
@@ -52,6 +72,8 @@ class HttpClient:
         })
         self.stats = RequestStats()
         self._last_request_at = 0.0
+        self.stop_on_rate_limit = stop_on_rate_limit
+        self._retry_at = 0.0
 
     def _respect_rate_limit(self) -> None:
         elapsed = time.monotonic() - self._last_request_at
@@ -62,6 +84,8 @@ class HttpClient:
         """GET dengan retry. Melempar ScraperBlockedError (403/401) atau ScraperNetworkError."""
         last_error: Exception | None = None
         for attempt in range(1, self.max_retries + 1):
+            if time.monotonic() < self._retry_at:
+                raise ScraperRateLimitedError("Menunggu sesuai batas laju sumber (HTTP 429).")
             self._respect_rate_limit()
             self.stats.requests_made += 1
             t0 = time.perf_counter()
@@ -72,6 +96,9 @@ class HttpClient:
                 if resp.status_code in (401, 403):
                     logger.warning("Akses ditolak %s untuk %s", resp.status_code, url)
                     raise ScraperBlockedError(f"Akses ditolak oleh server (HTTP {resp.status_code}).")
+                if resp.status_code == 429 and self.stop_on_rate_limit:
+                    self._retry_at = time.monotonic() + max(self.rate_limit_sec, retry_after_seconds(resp.headers.get("Retry-After")))
+                    raise ScraperRateLimitedError("Sumber membatasi laju permintaan (HTTP 429).")
                 if resp.status_code in RETRYABLE_STATUS:
                     raise requests.HTTPError(f"HTTP {resp.status_code}", response=resp)
                 resp.raise_for_status()

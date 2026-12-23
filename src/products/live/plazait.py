@@ -80,7 +80,8 @@ def parse_listing(html: str, *, category: str, keyword: str, source_name: str = 
             digits = re.sub(r"\D", "", sold_el.get_text())
             sold = int(digits) if digits else None
         products.append(LiveProduct(
-            provider="plazait", source_name=source_name, marketplace=source_name, product_name=name, product_url=url,
+            provider="plazait", source_name=source_name, marketplace=source_name, seller_name=source_name,
+            product_name=name, product_url=url,
             price=price, price_max=price_max, currency="IDR" if price is not None and "rp" in price_text.casefold() else None,
             image_url=image, category=category, keyword=keyword, fetched_at=fetched_at,
             source_quality=SOURCE_QUALITY_STRUCTURED, availability=availability,
@@ -168,7 +169,7 @@ class PlazaITProvider(BaseProductProvider):
             status, message = classify_exception(exc)
             logger.warning("Plaza IT gagal (%s): %s", status, message)
             if products:
-                return self.result(keyword, category, started=started, products=rank_by_keyword(products, keyword)[:limit],
+                return self.result(keyword, category, status, started=started, products=rank_by_keyword(products, keyword)[:limit],
                                    request_url=first_url, error_message=f"Sebagian halaman gagal: {message}")
             return self.result(keyword, category, status, started=started, request_url=first_url, error_message=message)
 

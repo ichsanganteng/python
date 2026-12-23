@@ -16,7 +16,8 @@ from src.products.classification import map_product_category
 from src.products.hardware import HardwareFit
 from src.products.keywords import ProductKeyword, generate_product_keywords
 from src.products.live.base import (
-    OK_STATUSES, STATUS_FAILED, STATUS_NOT_CONFIGURED, STATUS_SKIPPED, BaseProductProvider, ProviderResult,
+    OK_STATUSES, STATUS_BLOCKED, STATUS_FAILED, STATUS_NOT_CONFIGURED, STATUS_RATE_LIMITED, STATUS_SKIPPED,
+    BaseProductProvider, ProviderResult,
 )
 from src.products.live.cache import LiveProductCache
 from src.products.normalization import product_category
@@ -31,6 +32,7 @@ ProgressFn = Callable[[str, float], None]
 STATUS_LABELS = {
     "success": "berhasil", "empty": "tidak ada hasil", "failed": "gagal", "blocked": "ditolak sumber",
     "timeout": "waktu habis", "not_configured": "belum dikonfigurasi", "skipped": "dilewati",
+    "rate_limited": "dibatasi laju",
 }
 
 
@@ -66,34 +68,36 @@ class LiveProductResult:
 
     @property
     def failed_sources(self) -> list[str]:
-        return sorted({r.source_name for r in self.provider_results if r.status not in OK_STATUSES | {STATUS_SKIPPED}})
+        return sorted({r.source_name for r in self.provider_results
+                       if r.status not in OK_STATUSES | {STATUS_SKIPPED, STATUS_NOT_CONFIGURED}})
 
     @property
     def products_found(self) -> int:
-        return sum(len(r.products) for r in self.provider_results)
+        return sum(r.products_found for r in self.provider_results)
 
     def provider_rows(self) -> list[dict[str, Any]]:
         rows = []
         for r in self.provider_results:
             rows.append({"Sumber": r.source_name, "Kata kunci": r.keyword, "Kategori": category_label(r.category),
-                         "Status": STATUS_LABELS.get(r.status, r.status), "Produk": len(r.products),
+                         "Status": STATUS_LABELS.get(r.status, r.status), "Produk": r.products_found,
                          "Dari cache": "ya" if r.from_cache else "tidak", "Waktu (ms)": r.elapsed_ms,
                          "Diambil": r.fetched_at, "Pesan": r.error_message or ""})
         return rows
 
 
 def build_providers(settings: dict[str, Any] | None = None) -> list[BaseProductProvider]:
-    """Instansiasi provider sesuai settings.yaml (urutan = prioritas: API resmi dahulu, lalu toko resmi)."""
+    """Instansiasi Tokopedia sebagai sumber utama, lalu provider tambahan."""
     from src.products.live.ebay_browse import EbayBrowseProvider
     from src.products.live.plazait import PlazaITProvider
     from src.products.live.serpapi_shopping import SerpApiShoppingProvider
     from src.products.live.serper_shopping import SerperShoppingProvider
+    from src.products.live.tokopedia import TokopediaProvider
 
     cfg = (settings or load_settings()).get("products", {}).get("live", {})
     options = cfg.get("providers", {}) or {}
     timeout = float(cfg.get("request_timeout_sec", 12))
     rate = float(cfg.get("rate_limit_sec", 2.0))
-    classes = [EbayBrowseProvider, SerpApiShoppingProvider, SerperShoppingProvider, PlazaITProvider]
+    classes = [TokopediaProvider, PlazaITProvider, SerpApiShoppingProvider, SerperShoppingProvider, EbayBrowseProvider]
     return [cls(options.get(cls.code, {}), timeout_sec=timeout, rate_limit_sec=rate) for cls in classes]
 
 
@@ -114,19 +118,22 @@ class LiveProductService:
             if not provider.enabled:
                 status = "nonaktif (settings.yaml)"
             elif provider.is_configured():
-                status = "aktif"
+                status = "terkonfigurasi"
             else:
                 status = "belum dikonfigurasi"
             rows.append({"Provider": provider.name, "Kode": provider.code, "Status": status,
+                         "Prioritas": "utama" if provider.code == "tokopedia" else
+                         "sekunder" if provider.code == "plazait" else "opsional",
                          "Dasar akses": provider.access_note, "Cara aktivasi": provider.configuration_hint})
         return rows
 
-    def active_providers(self) -> list[BaseProductProvider]:
+    def configured_providers(self) -> list[BaseProductProvider]:
         return [p for p in self.providers if p.enabled and p.is_configured()]
 
     # ------------------------------------------------------------ pipeline
     def recommend(self, job: dict[str, Any], needs: list[NeedMatch], *, refresh: bool = False,
-                  progress: ProgressFn | None = None, limit: int | None = None) -> LiveProductResult:
+                  progress: ProgressFn | None = None, limit: int | None = None,
+                  keywords: list[ProductKeyword] | None = None) -> LiveProductResult:
         started = time.perf_counter()
         limit = int(limit or self.cfg.get("limit", 6))
         if not self.cfg.get("enabled", True):
@@ -134,24 +141,26 @@ class LiveProductService:
         if not needs:
             return LiveProductResult("no_needs", "Lowongan ini belum memiliki kebutuhan perangkat yang dapat dipetakan.",
                                      fetched_at=iso_now())
-        keywords = generate_product_keywords(job, needs, max_total=int(self.cfg.get("max_keywords", 6)),
-                                             max_per_category=int(self.cfg.get("max_keywords_per_category", 2)))
-        active = self.active_providers()
+        if keywords is None:
+            keywords = generate_product_keywords(job, needs, max_total=int(self.cfg.get("max_keywords", 6)),
+                                                 max_per_category=int(self.cfg.get("max_keywords_per_category", 2)))
+        providers = self.configured_providers()
         unconfigured = [(p.name, p.configuration_hint) for p in self.providers if p.enabled and not p.is_configured()]
-        if not active:
-            return LiveProductResult("no_provider", "Tidak ada provider online yang aktif/terkonfigurasi.",
+        if not providers:
+            return LiveProductResult("no_provider", "Belum ada provider online yang terkonfigurasi.",
                                      keywords=keywords, providers_unconfigured=unconfigured, fetched_at=iso_now())
 
         per_keyword = int(self.cfg.get("results_per_keyword", 10))
         provider_results: list[ProviderResult] = []
-        total_calls = max(1, len(keywords) * len(active))
+        total_calls = max(1, len(keywords) * len(providers))
         done = 0
-        for keyword in keywords:
-            for provider in active:
+        for provider in providers:
+            for keyword in keywords:
                 done += 1
                 if progress:
                     progress(f"{provider.name}: '{keyword.keyword}'", done / total_calls)
-                cached = None if refresh else self.cache.get(provider.code, keyword.category, keyword.keyword)
+                cached = (self.cache.get(provider.code, keyword.category, keyword.keyword)
+                          if provider.cache_results and not refresh else None)
                 if cached is not None:
                     provider_results.append(cached)
                     continue
@@ -163,8 +172,10 @@ class LiveProductService:
                                             status=STATUS_FAILED, error_message=f"{exc.__class__.__name__}: {exc}",
                                             fetched_at=iso_now())
                 provider_results.append(result)
-                if result.ok:
+                if result.ok and provider.cache_results:
                     self.cache.put(result)
+                if result.status in {STATUS_BLOCKED, STATUS_RATE_LIMITED}:
+                    break
 
         recommendations, rejected, duplicates, candidates_total = self._rank(job, needs, provider_results, limit)
         failures = [r for r in provider_results if r.status not in OK_STATUSES | {STATUS_SKIPPED, STATUS_NOT_CONFIGURED}]
@@ -175,10 +186,10 @@ class LiveProductService:
             status = "partial"
             message = (f"{len(recommendations)} produk relevan; sumber gagal: "
                        + ", ".join(sorted({r.source_name for r in failures})) + ".")
-        elif responded:
+        elif responded or any(r.products for r in provider_results):
             status, message = "empty", "Sumber online merespons tetapi tidak ada produk yang lolos validasi relevansi."
         elif not failures:
-            status, message = "empty", "Provider aktif tidak mencakup kategori perangkat yang diminta."
+            status, message = "empty", "Kategori perangkat yang diminta belum dicakup oleh provider."
         else:
             status = "failed"
             message = "Semua sumber online gagal diakses: " + ", ".join(sorted({r.source_name for r in failures})) + "."
@@ -187,7 +198,9 @@ class LiveProductService:
             keywords=keywords, candidates_total=candidates_total, rejected=rejected, duplicates=duplicates,
             fetched_at=iso_now(), elapsed_ms=int((time.perf_counter() - started) * 1000),
             from_cache_count=sum(1 for r in provider_results if r.from_cache),
-            providers_active=[p.name for p in active], providers_unconfigured=unconfigured,
+            providers_active=list(dict.fromkeys(
+                r.source_name for r in provider_results if r.products and not r.from_cache
+            )), providers_unconfigured=unconfigured,
         )
 
     def _rank(self, job: dict[str, Any], needs: list[NeedMatch], provider_results: list[ProviderResult], limit: int):
@@ -205,19 +218,25 @@ class LiveProductService:
         for result in provider_results:
             for product in result.products:
                 record = product.as_record()
-                record["category"] = record.get("category") or result.category
                 source_category = (record.get("extra") or {}).get("source_category")
-                mapping = map_product_category({**record, "category": None, "source_category": source_category},
-                                               preserve_legacy=False, config=config)
-                category = config.get(mapping.code)
+                if product.provider == "tokopedia":
+                    mapped_code = record["category"]
+                    record["category"] = result.category
+                else:
+                    record["category"] = record.get("category") or result.category
+                    mapped_code = map_product_category(
+                        {**record, "category": None, "source_category": source_category},
+                        preserve_legacy=False, config=config,
+                    ).code
+                category = config.get(mapped_code)
                 if category and not category.legacy:
                     record["taxonomy_category"] = category.code
                 if result.category in taxonomy_needs:
-                    if mapping.code not in taxonomy_needs[result.category]:
+                    if mapped_code not in taxonomy_needs[result.category]:
                         rejected.append((record.get("product_name") or "(tanpa nama)",
                                          "Fungsi produk tidak cocok dengan kategori yang dipilih."))
                         continue
-                    record["category"] = mapping.code
+                    record["category"] = mapped_code
                 # Produk yang namanya jelas menunjuk kategori lain yang juga dibutuhkan (mis. network adapter
                 # pada halaman "Network Tools") dinilai pada kategori yang benar, bukan kategori kata kuncinya.
                 by_name = product_category(record.get("product_name") or "", config=config)
@@ -247,7 +266,8 @@ class LiveProductService:
             score = score_product(record, need, record.get("keyword") or "", text, description,
                                   int(record.get("source_quality") or 2))
             scored.append(LiveRecommendation(record, need, score, record.get("keyword") or "", fit))
-        scored.sort(key=lambda item: (-item.fit.rank, -item.score.total, -item.need.priority, item.product["product_name"].casefold()))
+        scored.sort(key=lambda item: (-item.fit.rank, item.product.get("provider") != "tokopedia",
+                                      -item.score.total, -item.need.priority, item.product["product_name"].casefold()))
 
         # Keberagaman: satu produk per keluarga; kategori digilir sesuai prioritas kebutuhan, lalu sisa kuota per skor.
         selected: list[LiveRecommendation] = []

@@ -24,6 +24,7 @@ STATUS_SUCCESS = "success"
 STATUS_EMPTY = "empty"
 STATUS_FAILED = "failed"
 STATUS_BLOCKED = "blocked"
+STATUS_RATE_LIMITED = "rate_limited"
 STATUS_TIMEOUT = "timeout"
 STATUS_NOT_CONFIGURED = "not_configured"
 STATUS_SKIPPED = "skipped"
@@ -51,6 +52,11 @@ class LiveProduct:
     availability: str | None = None
     rating: float | None = None
     extra: dict[str, Any] = field(default_factory=dict)
+    product_id: str | None = None
+    subcategory: str | None = None
+    seller_name: str | None = None
+    scraped_at: str | None = None
+    keyword_used: str | None = None
 
     def as_record(self) -> dict[str, Any]:
         """Representasi dict yang kompatibel dengan validasi/pemeringkatan dan kartu UI."""
@@ -76,6 +82,11 @@ class ProviderResult:
     fetched_at: str = ""
     from_cache: bool = False
     request_url: str | None = None
+    raw_count: int | None = None
+
+    @property
+    def products_found(self) -> int:
+        return self.raw_count if self.raw_count is not None else len(self.products)
 
     @property
     def ok(self) -> bool:
@@ -104,6 +115,7 @@ class BaseProductProvider(abc.ABC):
     access_note: str = ""            # ringkasan dasar akses (robots.txt / API resmi) untuk dokumentasi dan UI
     configuration_hint: str = ""     # cara mengaktifkan bila belum terkonfigurasi
     requires_network: bool = True
+    cache_results: bool = True
 
     def __init__(self, options: dict[str, Any] | None = None, *, timeout_sec: float = 12.0,
                  rate_limit_sec: float = 2.0, client: HttpClient | None = None) -> None:
@@ -116,7 +128,8 @@ class BaseProductProvider(abc.ABC):
     @property
     def client(self) -> HttpClient:
         if self._client is None:
-            self._client = HttpClient(rate_limit_sec=self.rate_limit_sec, timeout_sec=self.timeout_sec, max_retries=2)
+            self._client = HttpClient(rate_limit_sec=self.rate_limit_sec, timeout_sec=self.timeout_sec,
+                                      max_retries=2, stop_on_rate_limit=True)
         return self._client
 
     @property
@@ -137,14 +150,15 @@ class BaseProductProvider(abc.ABC):
                               request_url=request_url)
 
     def post_json(self, url: str, *, json_body: dict | None = None, data: dict | None = None,
-                  headers: dict | None = None, auth: Any = None) -> requests.Response:
+                  headers: dict | None = None, auth: Any = None, allow_redirects: bool = True) -> requests.Response:
         """POST dengan timeout dan jeda laju yang sama dengan GET; dipakai provider berbasis API."""
         self.client._respect_rate_limit()
         self.client.stats.requests_made += 1
-        response = self.client.session.post(url, json=json_body, data=data, headers=headers, auth=auth,
-                                            timeout=self.timeout_sec)
-        self.client._last_request_at = time.monotonic()
-        return response
+        try:
+            return self.client.session.post(url, json=json_body, data=data, headers=headers, auth=auth,
+                                            timeout=self.timeout_sec, allow_redirects=allow_redirects)
+        finally:
+            self.client._last_request_at = time.monotonic()
 
     # -------------------------------------------------------------- contract
     @abc.abstractmethod
@@ -154,10 +168,12 @@ class BaseProductProvider(abc.ABC):
 
 def classify_exception(exc: Exception) -> tuple[str, str]:
     """Petakan exception jaringan ke status provider dan pesan ramah pengguna."""
-    from src.scraper.http_client import ScraperBlockedError, ScraperNetworkError
+    from src.scraper.http_client import ScraperBlockedError, ScraperNetworkError, ScraperRateLimitedError
 
     if isinstance(exc, ScraperBlockedError):
         return STATUS_BLOCKED, str(exc)
+    if isinstance(exc, ScraperRateLimitedError):
+        return STATUS_RATE_LIMITED, str(exc)
     if isinstance(exc, requests.Timeout):
         return STATUS_TIMEOUT, "Permintaan melewati batas waktu."
     if isinstance(exc, ScraperNetworkError):

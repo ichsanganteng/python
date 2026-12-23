@@ -18,9 +18,10 @@ from src.database.repository import Repository
 from src.database.role_import import FORMATS, commit_master, prepare_master, prepare_master_rows
 from src.database.roles import RoleRepository
 from src.products.hardware import assess_hardware
+from src.products.keywords import generate_product_keywords
 from src.products.recommendation import role_needs
 from src.products.repository import ProductRepository
-from src.products.service import recommend_for_job
+from src.products.service import _job_product_needs, recommend_for_job
 from src.utils.import_assets import template_csv_bytes, template_xlsx_bytes
 from src.utils.datasets import MAX_UPLOAD_BYTES
 from tests.test_live_products import FakeProvider, _product, _service
@@ -37,6 +38,17 @@ def roles(tmp_path, monkeypatch):
         load_settings()["paths"][key] = str(tmp_path / key)
     yield RoleRepository()
     load_settings.cache_clear()
+
+
+def test_network_engineer_search_covers_distinct_supported_devices(roles):
+    job = {"job_title": "Network Engineer", "required_skills": ["Routing", "Switching", "VLAN", "MikroTik"],
+           "job_description": "Troubleshooting jaringan dan instalasi kabel RJ45."}
+    analysis = roles.analyze(job)
+    needs = _job_product_needs(job, analysis)
+    assert [tier["tier"] for tier in analysis.requirements] == ["MINIMUM", "STANDARD"]
+    keywords = {item.keyword for item in generate_product_keywords(job, needs)}
+    assert {"laptop ram 16gb ssd", "lan tester rj45", "router mikrotik", "managed switch vlan gigabit",
+            "tang crimping rj45"} <= keywords
 
 
 @pytest.mark.parametrize(("title", "code", "device"), [

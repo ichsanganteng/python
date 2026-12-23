@@ -74,7 +74,7 @@ def test_live_product_path_does_not_read_offline_catalog(catalog, tmp_path, monk
     assert result.mode == "live" and result.status == "success" and provider.calls > 0
     assert [c.name for c in result.cards] == ["Laptop Live Provider"]
     assert result.cards[0].provider == "fake" and result.provider_rows
-    assert result.mode_label == "Live data aktif"
+    assert result.mode_label == "Pencarian online"
 
 
 def test_live_failure_is_reported_not_replaced_by_offline_data(catalog, tmp_path):

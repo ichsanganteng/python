@@ -43,21 +43,32 @@ def product_field_issues(product: dict[str, Any]) -> list[str]:
 
 
 def dedupe_products(products: Iterable[dict[str, Any]]) -> tuple[list[dict[str, Any]], int]:
-    """Buang duplikat berdasarkan URL kanonis, lalu nama+toko yang sama. Urutan masukan dipertahankan."""
+    """Buang duplikat berdasarkan ID sumber, URL kanonis, atau nama dan penjual."""
     kept: list[dict[str, Any]] = []
     seen_urls: set[str] = set()
     seen_names: set[tuple[str, str]] = set()
+    seen_ids: set[tuple[str, str]] = set()
     duplicates = 0
     for product in products:
         url = web_url(product.get("product_url"))
         key_url = canonical_url(url) if url else None
-        key_name = (words(product.get("product_name") or ""), words(product.get("marketplace") or ""))
-        if (key_url and key_url in seen_urls) or key_name in seen_names:
+        marketplace = words(product.get("marketplace") or "")
+        provider = product.get("provider")
+        seller = words(product.get("seller_name") or "")
+        key_name = (words(product.get("product_name") or ""), seller or marketplace)
+        key_id = (marketplace, str(product["product_id"])) if marketplace and product.get("product_id") else None
+        # Tokopedia IDs identify offers. A name shared by different offers is not evidence of duplication.
+        use_name = provider != "tokopedia" or key_id is None
+        if ((key_url and key_url in seen_urls) or (key_id and key_id in seen_ids)
+                or (use_name and key_name in seen_names)):
             duplicates += 1
             continue
         if key_url:
             seen_urls.add(key_url)
-        seen_names.add(key_name)
+        if key_id:
+            seen_ids.add(key_id)
+        if use_name:
+            seen_names.add(key_name)
         kept.append(product)
     return kept, duplicates
 
