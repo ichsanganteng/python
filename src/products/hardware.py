@@ -6,17 +6,25 @@ from dataclasses import dataclass
 
 from src.products.normalization import listing_specifications
 
-CAPACITY = r"(\d{1,6}(?:\.\d+)?)\s*(gib|gb|tib|tb)\b"
-MEMORY = re.compile(rf"\b(?:ram|system memory)\s*[:=]?\s*{CAPACITY}|\b{CAPACITY}\s*(?:ram|ddr[345]|lpddr[45]x?)\b", re.I)
-SSD = re.compile(rf"\b(?:ssd|nvme)\s*[:=]?\s*{CAPACITY}|\b{CAPACITY}\s*(?:ssd|nvme)\b", re.I)
-VRAM = re.compile(rf"\b(?:vram|dedicated gpu memory)\s*[:=]?\s*{CAPACITY}|\b{CAPACITY}\s*vram\b", re.I)
-CPU = re.compile(r"\b(?:cinebench\s+)?r23[\s_/-]+multi(?:[\s_-]*core)?\s*[:=]?\s*(\d{1,3}(?:,\d{3})+|\d{1,6})\b", re.I)
+CAPACITY = r"(\d{1,6}(?:[.,]\d+)?)\s*(gib|gb|tib|tb)\b"
+DDR = r"(?:ddr[345]|lpddr[345]x?)"
+MEMORY = re.compile(rf"\b(?:ram|(?:system )?memory|memori)\b(?!\s+(?:card|storage))\s*[:=]?\s*(?:{DDR}\s+)?{CAPACITY}|"
+                    rf"\b{CAPACITY}\s*(?:ram|{DDR})\b", re.I)
+SSD_TYPE = r"(?:ssd|nvme|solid.state drive)"
+SSD = re.compile(rf"\b{SSD_TYPE}\b\s*[:=]?\s*(?:(?:{SSD_TYPE}|m\.2|pcie|sata)\s+)*{CAPACITY}|"
+                 rf"\b{CAPACITY}\s*(?:(?:m\.2|pcie|sata)\s+)*{SSD_TYPE}\b", re.I)
+VRAM = re.compile(rf"\b(?:vram|dedicated gpu memory)\s*[:=]?\s*{CAPACITY}|\b{CAPACITY}\s*(?:vram|gddr[3-7]x?)\b", re.I)
+CPU = re.compile(r"\b(?:cinebench\s+)?r23[\s_/-]+multi(?:[\s_-]*core)?\s*[:=]?\s*(\d{1,3}(?:[,.]\d{3})+|\d{1,6})\b", re.I)
 VARIANTS = re.compile(
     r"\b(?:up to|hingga|max(?:imum)?|opsional|optional|varian|variants?|configurable|expandable|upgradeable)\b"
     r"|\d+\s*(?:(?:gb|gib|tb|tib)\s*)?(?:[/+]|\batau\b|\bor\b)\s*\d+\s*(?:gb|gib|tb|tib)\b",
     re.I,
 )
 GPU_MODEL = re.compile(r"\b(?:geforce|rtx|gtx|radeon\s+(?:pro|rx)|dedicated gpu|gpu dedicated)\b", re.I)
+GPU_WITH_MEMORY = re.compile(rf"\b(?:rtx|gtx|radeon\s+(?:rx|pro))\s*\d{{3,4}}\s*(?:(?:ti|super|xt|xtx)\s+)?"
+                             rf"{CAPACITY}(?!\s*(?:ram|ddr[345]|lpddr[45]x?|ssd|nvme|hdd)\b)", re.I)
+CPU_MODEL = re.compile(r"\b(?:core\s+(?:i[3579][ -]?\d{3,5}[a-z]{0,3}|ultra\s+[3579]\s+\d{3}[a-z]{0,3})|"
+                       r"ryzen\s+[3579][ -]+\d{4}[a-z]{0,3}|apple\s+m[1-9](?:\s+(?:pro|max|ultra))?)\b", re.I)
 RESOLUTION = re.compile(r"\b(\d{3,4})\s*[x×]\s*(\d{3,4})\b", re.I)
 RESOLUTION_LABELS = {
     r"\b(?:hd ready|720p)\b": (1280, 720), r"\b(?:fhd|full[ -]?hd|1080p)\b": (1920, 1080),
@@ -55,12 +63,16 @@ class HardwareFit:
         return {1: "Minimum", 2: "Standard"}.get(self.rank, "Partial Match")
 
 
-def _capacity(pattern: re.Pattern, lines: tuple[str, ...]) -> float | None:
+def _capacity_values(pattern: re.Pattern, lines: tuple[str, ...]) -> set[float]:
     values = set()
     for line in lines:
         for match in pattern.finditer(line):
             number, unit = (value for value in match.groups() if value is not None)
-            values.add(float(number) * (1024 if unit.lower().startswith("t") else 1))
+            values.add(float(number.replace(",", ".")) * (1024 if unit.lower().startswith("t") else 1))
+    return values
+
+
+def _unambiguous(values: set) -> float | None:
     return next(iter(values)) if len(values) == 1 else None
 
 
@@ -121,14 +133,16 @@ def assess_hardware(product: dict, requirements: tuple[dict, ...]) -> HardwareFi
     if not requirements:
         return HardwareFit(0, "")
     specs = listing_specifications(product)
-    lines = tuple(part.strip() for line in (str(product.get("product_name") or ""), *specs) for part in line.split(";"))
+    lines = tuple(part.strip() for line in (str(product.get("product_name") or ""), *specs)
+                  for part in re.split(r"[;\r\n|]", line))
     fixed = tuple(line for line in lines if not (VARIANTS.search(line) or NEGATED.search(line)))
-    scores = {int(match.group(1).replace(",", "")) for line in fixed for match in CPU.finditer(line)}
+    scores = {int(re.sub(r"[,.]", "", match[1])) for line in fixed for match in CPU.finditer(line)}
+    gpu = tuple(line for line in fixed if GPU_MODEL.search(line))
     facts = {
-        "cpu_r23_multi": next(iter(scores)) if len(scores) == 1 else None,
-        "ram_gb": _capacity(MEMORY, fixed),
-        "ssd_gb": _capacity(SSD, fixed),
-        "gpu_vram_gb": _capacity(VRAM, fixed) if any(GPU_MODEL.search(line) for line in fixed) else None,
+        "cpu_r23_multi": _unambiguous(scores),
+        "ram_gb": _unambiguous(_capacity_values(MEMORY, fixed)),
+        "ssd_gb": _unambiguous(_capacity_values(SSD, fixed)),
+        "gpu_vram_gb": _unambiguous(_capacity_values(VRAM, fixed) | _capacity_values(GPU_WITH_MEMORY, gpu)) if gpu else None,
     }
     labels = {"cpu_r23_multi": "CPU R23 multi", "ram_gb": "RAM GB", "ssd_gb": "SSD GB", "gpu_vram_gb": "VRAM dedicated GB"}
     standard_gaps: list[str] = []
@@ -165,5 +179,8 @@ def assess_hardware(product: dict, requirements: tuple[dict, ...]) -> HardwareFi
         elif below:
             return HardwareFit(-1, f"Di bawah {tier['tier']}", tuple(gaps))
         else:
-            return HardwareFit(0, "Spesifikasi belum terverifikasi", (*confirmed, *gaps))
+            model = next((match[0] for line in fixed if (match := CPU_MODEL.search(line))), None)
+            model_details = (f"Model CPU pada listing: {model}",) if model and facts["cpu_r23_multi"] is None else ()
+            return HardwareFit(0, "Spesifikasi belum terverifikasi",
+                               (*(f"Terverifikasi: {value}" for value in confirmed), *model_details, *gaps))
     return HardwareFit(0, "Spesifikasi belum terverifikasi", tuple(standard_gaps))

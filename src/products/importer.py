@@ -1,6 +1,7 @@
 """Impor atomik snapshot scraper tanpa menulis ke database sumber."""
 from __future__ import annotations
 
+import json
 import sqlite3
 from contextlib import closing
 from dataclasses import dataclass
@@ -11,7 +12,7 @@ from uuid import uuid4
 from src.config import PROJECT_ROOT
 from src.products.categories import load_categories
 from src.products.classification import map_product_category
-from src.products.normalization import normalize_product
+from src.products.normalization import normalize_product, product_source_record
 from src.products.repository import open_readonly
 
 SCHEMA = PROJECT_ROOT / "database" / "products.sql"
@@ -50,7 +51,12 @@ def _upsert(connection: sqlite3.Connection, product: dict, *, update_existing: b
     if existing:
         if not update_existing:
             return "skipped_existing"
-        product = {**product, "category": existing["category"]}
+        source = product_source_record(existing["source_record"])
+        source.update({key: value for key, value in product_source_record(product["source_record"]).items()
+                       if value not in (None, "")})
+        product = {key: existing[key] if value is None else value for key, value in product.items()}
+        product["category"] = existing["category"]
+        product["source_record"] = json.dumps(source, ensure_ascii=False, sort_keys=True, default=str) if source else existing["source_record"]
         if all(existing[column] == value for column, value in product.items()):
             return "unchanged"
         old_time = existing["scraped_at"]
@@ -62,7 +68,7 @@ def _upsert(connection: sqlite3.Connection, product: dict, *, update_existing: b
         (product["canonical_url"],),
     ).fetchone()
     if owner and tuple(owner) != identity:
-        return "duplicate_url" if update_existing else "skipped_existing"
+        return "duplicate_url"
     columns = tuple(product)
     placeholders = ", ".join(f":{column}" for column in columns)
     assignments = ", ".join(f"{column} = excluded.{column}" for column in columns[2:])

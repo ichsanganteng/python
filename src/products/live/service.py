@@ -16,8 +16,8 @@ from src.products.classification import map_product_category
 from src.products.hardware import HardwareFit
 from src.products.keywords import ProductKeyword, generate_product_keywords
 from src.products.live.base import (
-    OK_STATUSES, STATUS_BLOCKED, STATUS_FAILED, STATUS_NOT_CONFIGURED, STATUS_RATE_LIMITED, STATUS_SKIPPED,
-    BaseProductProvider, ProviderResult,
+    OK_STATUSES, STATUS_AUTH_ERROR, STATUS_BLOCKED, STATUS_NOT_CONFIGURED, STATUS_RATE_LIMITED, STATUS_SKIPPED,
+    STATUS_SUCCESS, BaseProductProvider, ProviderResult, classify_exception,
 )
 from src.products.live.cache import LiveProductCache
 from src.products.normalization import product_category, product_listing_url
@@ -33,6 +33,7 @@ STATUS_LABELS = {
     "success": "berhasil", "empty": "tidak ada hasil", "failed": "gagal", "blocked": "ditolak sumber",
     "timeout": "waktu habis", "not_configured": "belum dikonfigurasi", "skipped": "dilewati",
     "rate_limited": "dibatasi laju",
+    "auth_error": "autentikasi gagal",
 }
 
 
@@ -168,13 +169,14 @@ class LiveProductService:
                     result = provider.search(keyword.keyword, keyword.category, limit=per_keyword)
                 except Exception as exc:  # provider yang menyalahi kontrak tidak boleh menjatuhkan aplikasi
                     logger.exception("Provider %s gagal", provider.code)
+                    status, message = classify_exception(exc)
                     result = ProviderResult(provider.code, provider.name, keyword.keyword, keyword.category,
-                                            status=STATUS_FAILED, error_message=f"{exc.__class__.__name__}: {exc}",
+                                            status=status, error_message=message,
                                             fetched_at=iso_now())
                 provider_results.append(result)
                 if result.ok and provider.cache_results:
                     self.cache.put(result)
-                if result.status in {STATUS_BLOCKED, STATUS_RATE_LIMITED}:
+                if result.status in {STATUS_AUTH_ERROR, STATUS_BLOCKED, STATUS_NOT_CONFIGURED, STATUS_RATE_LIMITED}:
                     break
 
         recommendations, rejected, duplicates, candidates_total = self._rank(job, needs, provider_results, limit)
@@ -186,8 +188,10 @@ class LiveProductService:
             status = "partial"
             message = (f"{len(recommendations)} produk relevan; sumber gagal: "
                        + ", ".join(sorted({r.source_name for r in failures})) + ".")
-        elif responded or any(r.products for r in provider_results):
+        elif any(r.products for r in provider_results):
             status, message = "empty", "Sumber online merespons tetapi tidak ada produk yang lolos validasi relevansi."
+        elif responded:
+            status, message = "empty", "Sumber online merespons tanpa hasil produk."
         elif not failures:
             status, message = "empty", "Kategori perangkat yang diminta belum dicakup oleh provider."
         else:
@@ -199,7 +203,7 @@ class LiveProductService:
             fetched_at=iso_now(), elapsed_ms=int((time.perf_counter() - started) * 1000),
             from_cache_count=sum(1 for r in provider_results if r.from_cache),
             providers_active=list(dict.fromkeys(
-                r.source_name for r in provider_results if r.products and not r.from_cache
+                r.source_name for r in provider_results if r.status == STATUS_SUCCESS and r.products and not r.from_cache
             )), providers_unconfigured=unconfigured,
         )
 

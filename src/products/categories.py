@@ -67,7 +67,11 @@ class ProductCategory:
         return any(term_in(text, term) for term in self.name_terms)
 
     def excluded(self, text: str) -> bool:
-        return any(term_in(text, term) for term in self.exclude_terms)
+        keyboard_with_switches = (self.code == "keyboard" and term_in(text, "mechanical keyboard")
+                                  and not any(term_in(text, term) for term in (
+                                      "switch set", "switch pack", "switch for", "switches for", "replacement switch"
+                                  )))
+        return any(term_in(text, term) for term in self.exclude_terms if not (keyboard_with_switches and term == "switch"))
 
     def family_of(self, text: str) -> str | None:
         for family in self.families:
@@ -198,9 +202,7 @@ def _build_config(overrides: dict) -> CategoryConfig:
             parent = categories[parent].parent
     source_aliases = {words(alias): code for alias, code in (data.get("source_aliases") or {}).items()}
     for alias, code in overrides.get("aliases", {}).items():
-        if code is None:
-            source_aliases.pop(alias, None)
-        else:
+        if code is not None:
             source_aliases[alias] = code
     return CategoryConfig(version=int(data.get("version") or 1), global_exclude=_tuple(data.get("global_exclude")),
                           categories=categories, legacy_aliases=legacy_aliases, taxonomy_aliases=taxonomy_aliases,
@@ -257,7 +259,10 @@ def _save_override(section: str, key: str, value: dict | str | None, *, create: 
                 raise ValueError("Alias ini sudah menjadi bagian dari definisi kategori.")
             if value is not None and (not config.get(value) or not config.is_active(value)):
                 raise ValueError("Pilih kategori tujuan yang aktif.")
-            entries[key] = value
+            if value is None:
+                entries.pop(key, None)
+            else:
+                entries[key] = value
         _build_config(overrides)
         connection.execute("INSERT INTO product_taxonomy VALUES (1, ?) "
                            "ON CONFLICT(id) DO UPDATE SET overrides = excluded.overrides",

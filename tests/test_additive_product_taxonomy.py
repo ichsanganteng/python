@@ -25,13 +25,13 @@ def test_registry_preserves_legacy_and_defines_every_new_level():
     assert legacy == set("""laptop monitor ssd network network_tools server nas ups keyboard pen_tablet firewall
                            desktop console_adapter headset smartphone powerbank security_key barcode_scanner label_printer
                            receipt_printer document_scanner webcam""".split())
-    expected = {"otomotif": (2, 6), "elektronik": (4, 10), "security_surveillance": (4, 13)}
+    expected = {"otomotif": (2, 6), "elektronik": (5, 13), "security_surveillance": (4, 13)}
     for root, (group_count, leaf_count) in expected.items():
         descendants = config.descendants(root) - {root}
         assert len(descendants) == group_count + leaf_count
         assert sum(len(config.path(code)) == 2 for code in descendants) == group_count
         assert sum(len(config.path(code)) == 3 for code in descendants) == leaf_count
-    assert len(config.categories) == 64
+    assert len(config.categories) == 68
     assert config.path("security_networking") == ("security_surveillance", "security_network_cyber", "security_networking")
 
 
@@ -47,7 +47,17 @@ def test_registry_preserves_legacy_and_defines_every_new_level():
     ("Electronics", "Canon EF Z-Mount Camera Lens Compatible for Mirrorless", "elektronik_camera_photography"),
     ("Electronics", "Motherboard Dell Latitude E7240 Core i5", None),
     ("Electronics", "ASUS ROG GR70 Mini PC - AMD Ryzen 9", "desktop"),
-    ("Electronics", "Intel Core i5 Desktop Processor LGA 1700", None),
+    ("Electronics", "Intel Core i5 Desktop Processor LGA 1700", "elektronik_cpu"),
+    ("Electronics", "Kingston Fury RAM DDR5 32 GB", "elektronik_ram"),
+    ("Electronics", "ASUS GeForce RTX 4060 Graphics Card", "elektronik_gpu"),
+    ("Electronics", "VENTION Kabel Power CPU untuk Rice Cooker", None),
+    ("Electronics", "Meja Laptop Lipat Serbaguna", None),
+    ("Electronics", "LED Dimmer DIMM Smart Light", None),
+    ("Electronics", "Air Conditioner Cleaner", None),
+    ("Computer & Laptop", "Lenovo ThinkPad E14 Laptop", "elektronik_laptop_business"),
+    ("Mini PC", "HP EliteDesk Mini PC", "desktop"),
+    ("Networking Equipment", "TP-Link Managed Gigabit Switch PoE", "network"),
+    ("Router & Access Point", "TP-Link Managed Gigabit Switch PoE", "security_networking"),
     ("Electronics", "Powerbank 170W for iPhone dan Laptop", "powerbank"),
     ("Electronics", "Board Printer Canon G3010 Mainboard", None),
     ("Telecomm", "Handy Talky", None),
@@ -143,6 +153,24 @@ def test_admin_changes_only_taxonomy_and_protects_legacy(tmp_path, monkeypatch):
     assert not load_categories().known_source("Radio Vendor")
     with closing(sqlite3.connect(sidecar)) as connection:
         assert connection.execute("SELECT COUNT(*) FROM product_taxonomy").fetchone()[0] == 1
+
+
+def test_deleted_alias_override_restores_builtin_electronics(tmp_path, monkeypatch):
+    sidecar = tmp_path / "test.taxonomy.db"
+    monkeypatch.setattr("src.products.categories._taxonomy_db", lambda: sidecar)
+    with closing(sqlite3.connect(sidecar)) as db, db:
+        db.execute("CREATE TABLE product_taxonomy (id INTEGER PRIMARY KEY, overrides TEXT NOT NULL)")
+        db.execute("INSERT INTO product_taxonomy VALUES (1, ?)", ('{"aliases": {"electronics": null}}',))
+    plan_path = tmp_path / "electronics.csv"
+    plan_path.write_text("product_name,category,product_url\nLaptop Lenovo ThinkPad E14,Electronics,https://store.test/p1\n",
+                         encoding="utf-8")
+    plan = prepare_products(plan_path, source="archive", target_db=tmp_path / "products.db")
+    assert plan.valid == 1 and not plan.invalid
+    assert plan.predicted_categories == {"elektronik_laptop_business": 1}
+    save_source_alias("Electronics", "elektronik_komputasi_personal")
+    assert load_categories().source_code("Electronics") == "elektronik_komputasi_personal"
+    save_source_alias("Electronics", None)
+    assert load_categories().source_code("Electronics") == "elektronik"
 
 
 def test_live_provider_applies_taxonomy_before_ranking(tmp_path):

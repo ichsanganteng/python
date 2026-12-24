@@ -15,7 +15,7 @@ from src.products.categories import load_categories, padded, term_in, words
 
 MIGRATION = "001_job_role_knowledge_base"
 TIERS = ("MINIMUM", "STANDARD")
-TITLE_PREFIX = re.compile(r"^(?:(?:senior|sr|junior|jr|lead|staff|staf|internship|intern) )+")
+TITLE_PREFIX = re.compile(r"^(?:(?:senior|sr|junior|jr|lead|staff|staf|internship|intern|freelance) )+")
 DECLARED_ROLE = re.compile(r"^\s*(?:posisi|jabatan|role|job title|position)\s*[:=-]\s*(.+)$", re.I | re.M)
 
 

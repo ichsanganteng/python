@@ -24,6 +24,7 @@ STATUS_SUCCESS = "success"
 STATUS_EMPTY = "empty"
 STATUS_FAILED = "failed"
 STATUS_BLOCKED = "blocked"
+STATUS_AUTH_ERROR = "auth_error"
 STATUS_RATE_LIMITED = "rate_limited"
 STATUS_TIMEOUT = "timeout"
 STATUS_NOT_CONFIGURED = "not_configured"
@@ -170,15 +171,29 @@ def classify_exception(exc: Exception) -> tuple[str, str]:
     """Petakan exception jaringan ke status provider dan pesan ramah pengguna."""
     from src.scraper.http_client import ScraperBlockedError, ScraperNetworkError, ScraperRateLimitedError
 
+    if isinstance(exc, ProviderConfigurationError):
+        return STATUS_NOT_CONFIGURED, str(exc)
     if isinstance(exc, ScraperBlockedError):
+        if exc.status_code == 401:
+            return STATUS_AUTH_ERROR, str(exc)
         return STATUS_BLOCKED, str(exc)
     if isinstance(exc, ScraperRateLimitedError):
         return STATUS_RATE_LIMITED, str(exc)
     if isinstance(exc, requests.Timeout):
         return STATUS_TIMEOUT, "Permintaan melewati batas waktu."
+    if isinstance(exc, requests.HTTPError) and exc.response is not None:
+        status = exc.response.status_code
+        return {
+            401: (STATUS_AUTH_ERROR, "Autentikasi sumber gagal (HTTP 401)."),
+            403: (STATUS_BLOCKED, "Akses ditolak oleh sumber (HTTP 403)."),
+            429: (STATUS_RATE_LIMITED, "Sumber membatasi laju permintaan (HTTP 429)."),
+        }.get(status, (STATUS_FAILED, f"Sumber mengembalikan HTTP {status}."))
     if isinstance(exc, ScraperNetworkError):
-        text = str(exc)
-        return (STATUS_TIMEOUT if "Timeout" in text else STATUS_FAILED), f"Gangguan jaringan: {text}"
+        if isinstance(exc.__cause__, (requests.RequestException, ScraperRateLimitedError, ScraperBlockedError)):
+            return classify_exception(exc.__cause__)
+        if "timeout" in str(exc).casefold():
+            return STATUS_TIMEOUT, "Permintaan melewati batas waktu."
+        return STATUS_FAILED, f"Gangguan jaringan: {exc}"
     if isinstance(exc, requests.RequestException):
         return STATUS_FAILED, f"Gangguan jaringan: {exc.__class__.__name__}"
     return STATUS_FAILED, f"{exc.__class__.__name__}: {exc}"

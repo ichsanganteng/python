@@ -8,10 +8,11 @@ from __future__ import annotations
 import os
 import time
 
+import requests
 from requests.auth import HTTPBasicAuth
 
 from src.products.live.base import (
-    SOURCE_QUALITY_OFFICIAL_API, STATUS_FAILED, STATUS_NOT_CONFIGURED, BaseProductProvider, LiveProduct, ProviderResult,
+    SOURCE_QUALITY_OFFICIAL_API, STATUS_AUTH_ERROR, STATUS_FAILED, STATUS_NOT_CONFIGURED, BaseProductProvider, LiveProduct, ProviderResult,
     classify_exception,
 )
 from src.products.normalization import price_value, web_url
@@ -69,6 +70,14 @@ class EbayBrowseProvider(BaseProductProvider):
             data = response.json()
         except Exception as exc:
             status, message = classify_exception(exc)
+            if (isinstance(exc, requests.HTTPError) and exc.response is not None
+                    and exc.response.status_code == 400 and self._token is None):
+                try:
+                    error = exc.response.json()
+                except ValueError:
+                    error = {}
+                if isinstance(error, dict) and error.get("error") in {"invalid_client", "invalid_grant"}:
+                    status, message = STATUS_AUTH_ERROR, "Autentikasi OAuth eBay gagal (HTTP 400)."
             return self.result(keyword, category, status, started=started, request_url=endpoint, error_message=message)
         finally:
             if self._client is not None:

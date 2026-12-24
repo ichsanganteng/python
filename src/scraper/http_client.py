@@ -23,6 +23,10 @@ class ScraperNetworkError(RuntimeError):
 class ScraperBlockedError(RuntimeError):
     """Server menolak akses (403/401). Tidak boleh dilewati dengan cara apa pun."""
 
+    def __init__(self, message: str, *, status_code: int | None = None) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+
 
 class ScraperRateLimitedError(RuntimeError):
     """Server meminta klien menunggu sebelum mengirim permintaan berikutnya."""
@@ -95,7 +99,8 @@ class HttpClient:
                 elapsed_ms = (time.perf_counter() - t0) * 1000
                 if resp.status_code in (401, 403):
                     logger.warning("Akses ditolak %s untuk %s", resp.status_code, url)
-                    raise ScraperBlockedError(f"Akses ditolak oleh server (HTTP {resp.status_code}).")
+                    raise ScraperBlockedError(f"Akses ditolak oleh server (HTTP {resp.status_code}).",
+                                              status_code=resp.status_code)
                 if resp.status_code == 429 and self.stop_on_rate_limit:
                     self._retry_at = time.monotonic() + max(self.rate_limit_sec, retry_after_seconds(resp.headers.get("Retry-After")))
                     raise ScraperRateLimitedError("Sumber membatasi laju permintaan (HTTP 429).")

@@ -268,6 +268,36 @@ def test_recommendation_reads_imported_catalog_and_separates_live(roles, tmp_pat
         assert conn.execute("SELECT COUNT(*) FROM products").fetchone()[0] == 5
 
 
+def test_uncategorized_catalog_finds_verified_match_beyond_recent_rows(roles, tmp_path):
+    from src.products.dataset_import import import_products
+
+    rows = [[f"Laptop Tanpa Spesifikasi {i}", f"https://store.test/{i}", "", "2026-12-21"]
+            for i in range(40)]
+    original = "https://store.test/verified?utm_source=archive"
+    rows += [
+        ["Laptop Verified Core i5-1235U", original,
+         "RAM: DDR4 16 GB; Storage: 512 GB M.2 NVMe; Cinebench R23 multi-core: 7,000; "
+         "Display: 14 inch Full HD; Wi-Fi; USB-C", "2026-12-20"],
+        ["Meja Laptop Lipat", "https://store.test/accessory", "", "2026-12-21"],
+    ]
+    dataset = _csv(tmp_path / "legacy.csv", ["product_name", "product_url", "specifications", "scraped_at"], rows)
+    assert import_products(dataset, source="archive").inserted == len(rows)
+    with closing(sqlite3.connect(tmp_path / "products.db")) as conn, conn:
+        conn.execute("UPDATE products SET category = NULL")
+
+    result = recommend_for_job({"job_title": "Sales Executive"}, "offline")
+    assert [(card.match_level, card.product_url) for card in result.cards] == [("Standard", original)]
+
+
+def test_listing_gpu_model_and_memory_must_be_linked(roles):
+    tiers = roles.analyze({"job_title": "Video Editor"}).requirements
+    specs = "RAM: DDR5 32GB; Storage: 1 TB M.2 NVMe; Cinebench R23 multi-core: 13,000; Full HD IPS; USB 3.2; HDMI; Factory calibrated"
+    product = {"product_name": "Laptop Gaming", "specifications": specs + "; GPU: NVIDIA RTX 4060 8 GB GDDR6"}
+    assert assess_hardware(product, tiers).level == "Standard"
+    product["specifications"] = specs + "; GPU: NVIDIA RTX 4060 32 GB RAM"
+    assert assess_hardware(product, tiers).level == "Partial Match"
+
+
 def test_ui_master_preview_commit_and_fail_closed(roles, tmp_path, monkeypatch):
     from app.components import state
 

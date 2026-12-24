@@ -23,6 +23,7 @@ def main() -> None:
     parser.add_argument("--file", required=True, type=Path, help="File dataset (.csv/.json/.jsonl/.xlsx)")
     parser.add_argument("--source", required=True, help="Kode sumber default (source_id) bila kolom source_id kosong, mis. tokopedia")
     parser.add_argument("--dry-run", action="store_true", help="Hanya validasi; tidak menulis database")
+    parser.add_argument("--update-existing", action="store_true", help="Perbarui produk dengan identitas yang sudah ada")
     parser.add_argument("--target", type=Path, default=None, help="Katalog tujuan (default: data/products.db)")
     parser.add_argument("--json", action="store_true", help="Cetak laporan lengkap sebagai JSON")
     args = parser.parse_args()
@@ -33,7 +34,7 @@ def main() -> None:
 
             history_repo = Repository()  # riwayat impor dicatat di tabel audit import_history (voicejob.db)
         report = import_products(args.file, source=args.source, target_db=args.target, dry_run=args.dry_run,
-                                 history_repo=history_repo, channel="cli")
+                                 history_repo=history_repo, channel="cli", update_existing=args.update_existing)
     except (ValueError, FileNotFoundError) as exc:
         parser.exit(1, f"Impor gagal: {exc}\n")
 
@@ -50,6 +51,7 @@ def main() -> None:
         print(f"Ditambahkan       : {report.inserted}")
         print(f"Diperbarui        : {report.updated}")
         print(f"Tidak berubah     : {report.unchanged}")
+        print(f"Sudah ada         : {report.skipped_existing}")
         print(f"Duplikat URL (DB) : {report.duplicate_url}")
         print(f"Ditolak normalisasi: {report.rejected_by_normalizer}")
         print(f"Tanpa kategori    : {report.without_category}")
@@ -64,6 +66,8 @@ def main() -> None:
         print("Jalankan ulang tanpa --dry-run untuk menulis ke katalog.")
     if args.json:
         print(json.dumps(report.to_dict(), ensure_ascii=False, indent=2, default=str))
+    if report.status == "failed":
+        parser.exit(1, f"Impor gagal: {report.error_message}\n")
 
 
 if __name__ == "__main__":

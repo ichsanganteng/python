@@ -38,10 +38,25 @@ SOURCE_CODE_PATTERN = re.compile(r"^[a-z0-9_ .-]{2,40}$")
 STAGING_COLUMNS = ("source_id", "source_product_id", "product_name", "marketplace", "category", "subcategory",
                    "brand", "price", "currency", "description", "specifications", "attributes", "product_url",
                    "normalized_url", "image_url", "scraped_at", "product_id", "seller_name", "keyword_used",
-                   "mapped_category", "mapping_reason")
+                   "mapped_category", "mapping_reason", "raw_record")
 MAX_ROWS_DEFAULT = 100_000
 PREVIEW_COLUMNS = ("product_name", "brand", "price", "currency", "marketplace", "seller_name", "keyword_used",
-                   "source_id", "product_url", "scraped_at")
+                   "source_id", "source_product_id", "product_url", "scraped_at")
+NEGATIVE_PRICE = re.compile(r"^\s*(?:(?:Rp\.?|[A-Z]{3}|[$€£])\s*)?[-−]\s*\d", re.I)
+PRODUCT_FIELDS = {
+    "product_name": ("name", "title"),
+    "product_url": ("url", "link"),
+    "seller_name": ("seller", "shop_name", "store_name"),
+    "marketplace": ("source_website",),
+    "source_category": ("category", "category_name"),
+    "source_subcategory": ("subcategory", "sub_category", "subcategory_name"),
+    "keyword_used": ("keyword", "search_keyword"),
+}
+
+
+def _field(row: dict[str, Any], field: str) -> Any:
+    return next((row[key] for key in (field, *PRODUCT_FIELDS.get(field, ()))
+                 if row.get(key) not in (None, "")), None)
 
 
 @dataclass
@@ -59,7 +74,7 @@ class ProductImportPlan:
     predicted_categories: dict[str, int] = field(default_factory=dict)
     unmapped_sources: dict[tuple[str, str], int] = field(default_factory=dict)
     existing_identities: set[tuple[str, str]] = field(default_factory=set)
-    existing_urls: set[str] = field(default_factory=set)
+    existing_urls: dict[str, tuple[str, str]] = field(default_factory=dict)
     existing_categories: dict[tuple[str, str], str | None] = field(default_factory=dict)
     config: CategoryConfig = field(default_factory=load_categories, repr=False)
 
@@ -78,7 +93,18 @@ class ProductImportPlan:
 
     @property
     def will_update(self) -> int:
-        return len(self.staged) - self.will_insert
+        return len(self.existing_identities) - sum(
+            (r["source_id"], r["source_product_id"]) in self.existing_identities and self._url_conflict(r)
+            for r in self.staged
+        )
+
+    @property
+    def url_conflicts(self) -> int:
+        return sum(self._url_conflict(record) for record in self.staged)
+
+    def _url_conflict(self, record: dict[str, Any]) -> bool:
+        owner = self.existing_urls.get(canonical_url(record["product_url"]))
+        return owner is not None and owner != (record["source_id"], record["source_product_id"])
 
     def preview_rows(self, limit: int = 50, *, unmapped_only: bool = False) -> list[dict[str, Any]]:
         rows = []
@@ -93,11 +119,11 @@ class ProductImportPlan:
                        mapping_path=self.config.path_label(category), mapping_reason=record["mapping_reason"])
             row["predicted_category"] = category or "tanpa_kategori"
             identity = record["source_id"], record["source_product_id"]
-            if identity in self.existing_identities:
+            if self._url_conflict(record):
+                row["status"] = "URL milik produk lain"
+            elif identity in self.existing_identities:
                 row["status"] = "identitas sudah ada"
                 row["stored_category"] = self.existing_categories[identity] or "tanpa_kategori"
-            elif canonical_url(record["product_url"]) in self.existing_urls:
-                row["status"] = "URL milik produk lain"
             else:
                 row["status"] = "baru"
             rows.append(row)
@@ -168,31 +194,33 @@ def validate_product_row(row: dict[str, Any], default_source: str, *,
                          config: CategoryConfig | None = None) -> tuple[dict[str, Any] | None, list[str]]:
     """Kembalikan (baris siap staging, daftar masalah). Baris bermasalah tidak diimpor."""
     issues: list[str] = []
-    name = str(row.get("product_name") or "").strip()
+    name = str(_field(row, "product_name") or "").strip()
     if len(name) < 3:
         issues.append("product_name kosong/terlalu pendek")
-    url = web_url(row.get("product_url"))
+    url = web_url(_field(row, "product_url"))
     if url is None:
         issues.append("product_url bukan URL http(s) yang valid")
     price_raw = row.get("price")
     price = None
     if price_raw not in (None, ""):
         price = parse_price_text(price_raw)
-        if price is None or re.match(r"^\s*(?:(?:Rp\.?|[A-Z]{3}|[$€£])\s*)?[-−]\s*\d", str(price_raw), re.IGNORECASE):
+        if price is None or NEGATIVE_PRICE.match(str(price_raw)):
             issues.append("price tidak dapat dibaca sebagai angka positif")
     currency = str(row.get("currency") or ("IDR" if price is not None else "")).strip().upper() or None
     if currency is not None and not re.fullmatch(r"[A-Z]{3}", currency):
         issues.append("currency harus kode 3 huruf (IDR, USD, ...)")
     config = config or load_categories()
-    category_in = str(row.get("category") or "").strip() or None
-    subcategory_in = str(row.get("subcategory") or "").strip() or None
-    mapping = map_product_category(row, config=config)
+    category_in = str(_field(row, "source_category") or "").strip() or None
+    subcategory_in = str(_field(row, "source_subcategory") or "").strip() or None
+    mapping = map_product_category(
+        {**row, "product_name": name, "source_category": category_in, "source_subcategory": subcategory_in,
+         "keyword_used": _field(row, "keyword_used")}, config=config,
+    )
     if category_in and not config.known_source(category_in) and not (
         (subcategory_in and config.known_source(subcategory_in))
         or (mapping.code and not config.categories[mapping.code].legacy)
     ):
-        detail = mapping.reason if mapping.code is None else "Alias sumber perlu ditinjau."
-        issues.append(f"category '{category_in}' tidak dikenal. {detail}")
+        issues.append(f"category '{category_in}' tidak dikenal. Periksa label sumber atau tambahkan alias di Admin Data.")
     scraped_at = str(row.get("scraped_at") or "").strip() or None
     if scraped_at:
         try:
@@ -212,7 +240,7 @@ def validate_product_row(row: dict[str, Any], default_source: str, *,
         "source_product_id": next((str(row[key]).strip() for key in ("source_product_id", "product_id")
                                    if row.get(key) is not None and str(row[key]).strip()), None) or canonical_url(url),
         "product_name": name,
-        "marketplace": str(row.get("marketplace") or "").strip() or source,
+        "marketplace": str(_field(row, "marketplace") or "").strip() or source,
         "category": category_in,
         "subcategory": subcategory_in,
         "mapped_category": mapping.code,
@@ -228,11 +256,12 @@ def validate_product_row(row: dict[str, Any], default_source: str, *,
         "image_url": image,
         "scraped_at": scraped_at,
         "product_id": row.get("product_id"),
-        "seller_name": str(row.get("seller_name") or "").strip() or None,
-        "keyword_used": str(row.get("keyword_used") or "").strip() or None,
+        "seller_name": str(_field(row, "seller_name") or "").strip() or None,
+        "keyword_used": str(_field(row, "keyword_used") or "").strip() or None,
+        "raw_record": json.dumps(row, ensure_ascii=False, default=str),
     }
     if normalize_product(staged, preclassified=True) is None:
-        return None, ["Identitas produk atau URL sumber tidak memenuhi validasi katalog."]
+        return None, ["product_url atau source_id memakai data contoh; sertakan URL produk dan sumber asli."]
     return staged, []
 
 
@@ -253,13 +282,15 @@ def _check_source(source: str) -> str:
     return source
 
 
-def _existing_keys(target: Path, staged: list[dict[str, Any]]) -> tuple[dict[tuple[str, str], str | None], set[str]]:
+def _existing_keys(target: Path, staged: list[dict[str, Any]]) -> tuple[
+    dict[tuple[str, str], str | None], dict[str, tuple[str, str]]
+]:
     if not target.is_file() or not staged:
-        return {}, set()
-    identities, urls = {}, set()
+        return {}, {}
+    identities, urls = {}, {}
     with closing(open_readonly(target)) as conn:
         if not conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'products'").fetchone():
-            return {}, set()
+            return {}, {}
         for start in range(0, len(staged), 400):
             chunk = staged[start:start + 400]
             marks = ",".join("(?, ?)" for _ in chunk)
@@ -268,8 +299,9 @@ def _existing_keys(target: Path, staged: list[dict[str, Any]]) -> tuple[dict[tup
                 f"SELECT source_id, source_product_id, category FROM products "
                 f"WHERE (source_id, source_product_id) IN (VALUES {marks})", params))
             canon = [canonical_url(r["product_url"]) for r in chunk]
-            urls.update(r[0] for r in conn.execute(
-                f"SELECT canonical_url FROM products WHERE canonical_url IN ({','.join('?' for _ in canon)})", canon))
+            urls.update((r[0], (r[1], r[2])) for r in conn.execute(
+                f"SELECT canonical_url, source_id, source_product_id FROM products "
+                f"WHERE canonical_url IN ({','.join('?' for _ in canon)})", canon))
     return identities, urls
 
 
@@ -282,31 +314,38 @@ def prepare_products(path: Path, *, source: str, target_db: Path | None = None,
     plan.read = len(rows)
     if not rows:
         raise ValueError("File kosong: tidak ada baris data setelah header.")
-    missing = [c for c in REQUIRED_COLUMNS if c not in rows[0]]
+    columns = set().union(*(row.keys() for row in rows))
+    missing = [c for c in REQUIRED_COLUMNS if not columns.intersection((c, *PRODUCT_FIELDS[c]))]
     if missing:
         raise ValueError(f"Kolom wajib tidak ada: {missing}. Kolom tersedia: {sorted(rows[0])}. Lihat docs/PRODUCT_DATA_SCHEMA.md.")
-    seen_urls: set[str] = set()
-    seen_ids: set[tuple[str, str]] = set()
+    seen_urls: dict[str, int] = {}
+    seen_ids: dict[tuple[str, str], int] = {}
     for index, row in enumerate(rows, start=2):
         item, issues = validate_product_row(row, source, config=plan.config)
         if item is None:
-            plan.invalid.append({"row": index, "product_name": row.get("product_name"), "product_url": row.get("product_url"),
-                                 "source_category": row.get("category"), "source_subcategory": row.get("subcategory"),
+            source_pair = _field(row, "source_category"), _field(row, "source_subcategory")
+            plan.invalid.append({"row": index, "product_name": _field(row, "product_name"), "product_url": _field(row, "product_url"),
+                                 "source_category": source_pair[0], "source_subcategory": source_pair[1],
                                  "reasons": issues})
             if any(issue.startswith("category ") for issue in issues):
-                source_pair = str(row.get("category") or ""), str(row.get("subcategory") or "")
+                source_pair = tuple(str(value or "") for value in source_pair)
                 plan.unmapped_sources[source_pair] = plan.unmapped_sources.get(source_pair, 0) + 1
             for issue in issues:
                 plan.invalid_reasons[issue] = plan.invalid_reasons.get(issue, 0) + 1
             continue
         key = canonical_url(item["product_url"])
         identity = item["source_id"], item["source_product_id"]
-        if key in seen_urls or identity in seen_ids:
+        reasons = []
+        if key in seen_urls:
+            reasons.append(f"URL produk sama dengan baris {seen_urls[key]}.")
+        if identity in seen_ids:
+            reasons.append(f"ID produk untuk sumber {identity[0]} sama dengan baris {seen_ids[identity]}.")
+        if reasons:
             plan.duplicates_in_file += 1
-            plan.issues.append({"row": index, "reasons": ["URL kanonis atau ID produk duplikat dalam file."]})
+            plan.issues.append({"row": index, "reasons": reasons})
             continue
-        seen_urls.add(key)
-        seen_ids.add(identity)
+        seen_urls[key] = index
+        seen_ids[identity] = index
         predicted = item["mapped_category"] or "tanpa_kategori"
         plan.predicted_categories[predicted] = plan.predicted_categories.get(predicted, 0) + 1
         if item["mapped_category"] is None:

@@ -134,6 +134,8 @@ def _import_section(kind: str) -> None:
         m[5].metric("Akan diperbarui", plan.will_update if update_existing else 0)
         if not update_existing:
             st.caption(f"{plan.will_update} baris yang sudah ada akan dilewati.")
+        if kind == "products" and plan.url_conflicts:
+            st.caption(f"{plan.url_conflicts} baris memakai URL yang sudah tersimpan untuk ID produk lain.")
         if kind == "jobs" and plan.rejected_by_cleaner:
             st.caption(f"Ditolak cleaner (lokasi luar negeri, URL/judul kosong): {plan.rejected_by_cleaner}")
         if kind == "products":
@@ -359,7 +361,7 @@ with tab_categories:
         alias = st.text_input("Nama kategori atau subkategori dari sumber", value=existing_alias or "",
                               disabled=existing_alias is not None)
         target = st.selectbox("Kategori tujuan", targets, index=targets.index(current_target) if current_target in targets else 0,
-                              format_func=lambda code: registry.path_label(code) if code else "Hapus alias")
+                              format_func=lambda code: registry.path_label(code) if code else "Pulihkan bawaan / hapus alias kustom")
         if st.form_submit_button("Simpan alias"):
             try:
                 save_source_alias(existing_alias or alias, target)

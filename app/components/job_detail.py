@@ -33,7 +33,8 @@ def _job_key(job: dict) -> str:
 
 def _show_product(card: ProductCard) -> None:
     with st.container(border=True):
-        st.markdown(f"**{card.match_level}**")
+        match = f"{card.match_level} Match" if card.match_level in {"Minimum", "Standard"} else card.match_level
+        st.markdown(f"**{match}**")
         st.text(card.name)
         if image := product_image_url(card.image_url):
             st.image(image, width=160)
@@ -48,7 +49,7 @@ def _show_product(card: ProductCard) -> None:
             source += f" · Diambil {card.fetched_at}"
         st.caption(source)
         st.text(f"{card.category_label} · {card.need}")
-        if url := product_listing_url(card.product_url, tokopedia=card.marketplace == "Tokopedia"):
+        if url := product_listing_url(card.product_url):
             st.link_button("Buka listing asli", url, type="primary")
             st.caption(url)
         else:

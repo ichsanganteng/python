@@ -7,8 +7,8 @@ import pytest
 import requests
 
 from src.products.live.base import (
-    STATUS_BLOCKED, STATUS_FAILED, STATUS_NOT_CONFIGURED, STATUS_RATE_LIMITED, STATUS_SUCCESS, STATUS_TIMEOUT, BaseProductProvider,
-    LiveProduct, ProviderResult,
+    STATUS_AUTH_ERROR, STATUS_BLOCKED, STATUS_EMPTY, STATUS_FAILED, STATUS_NOT_CONFIGURED, STATUS_RATE_LIMITED,
+    STATUS_SUCCESS, STATUS_TIMEOUT, BaseProductProvider, LiveProduct, ProviderResult,
 )
 from src.products.live.cache import LiveProductCache
 from src.products.live.plazait import PlazaITProvider, StructureChangedError, parse_listing, parse_product_jsonld
@@ -178,6 +178,27 @@ def test_service_contains_provider_exceptions(tmp_path):
     result = _service(tmp_path, broken).recommend(JOB, job_needs(JOB))
     assert result.status == "failed" and all(r.status == STATUS_FAILED for r in result.provider_results)
     assert "RuntimeError" in result.provider_results[0].error_message
+
+
+@pytest.mark.parametrize(("code", "expected"), [(401, STATUS_AUTH_ERROR), (403, STATUS_BLOCKED)])
+def test_live_api_reports_access_failure_and_stops_provider(tmp_path, monkeypatch, code, expected):
+    from src.products.live.serper_shopping import ENV_KEY, SerperShoppingProvider
+
+    provider = SerperShoppingProvider()
+    response = requests.Response()
+    response.status_code = code
+    monkeypatch.setenv(ENV_KEY, "test-key")
+    monkeypatch.setattr(provider, "post_json", lambda *args, **kwargs: response)
+    result = _service(tmp_path, provider).recommend(JOB, job_needs(JOB))
+    assert [row.status for row in result.provider_results] == [expected]
+    assert str(code) in result.provider_results[0].error_message
+    assert result.status == "failed" and not result.recommendations and not result.providers_active
+
+
+def test_empty_live_response_does_not_mark_provider_active(tmp_path):
+    result = _service(tmp_path, FakeProvider()).recommend(JOB, job_needs(JOB))
+    assert result.status == "empty" and not result.recommendations and not result.providers_active
+    assert all(row.status == STATUS_EMPTY for row in result.provider_results)
 
 
 def test_cache_hit_then_refresh_calls_provider_again(tmp_path):

@@ -39,6 +39,7 @@ class _CategoryLabels(dict):
 CATEGORY_LABELS = _CategoryLabels()
 
 _TRACKING_KEYS = {"extparam", "src", "gclid", "fbclid", "affiliate_id"}
+_EXAMPLE_HOSTS = {"example.com", "example.net", "example.org"}
 
 
 def text(value: Any) -> str | None:
@@ -66,7 +67,9 @@ def product_listing_url(value: Any, *, tokopedia: bool = False) -> str | None:
         return None
     parsed = urlsplit(url)
     path = [part.casefold() for part in parsed.path.strip("/").split("/")]
-    if not all(path) or path[0] in {"search", "cari", "catalog", "category", "kategori", "graphql"}:
+    host = (parsed.hostname or "").removeprefix("www.")
+    if (host in _EXAMPLE_HOSTS or host.endswith(".invalid") or not all(path)
+            or path[0] in {"search", "cari", "catalog", "category", "kategori", "graphql"}):
         return None
     tokopedia_hosts = {"tokopedia.com", "www.tokopedia.com"}
     if tokopedia or parsed.hostname in tokopedia_hosts:
@@ -77,7 +80,11 @@ def product_listing_url(value: Any, *, tokopedia: bool = False) -> str | None:
     if parsed.hostname in {"plazait.co.id", "www.plazait.co.id"}:
         if len(path) != 2 or path[0] != "product" or path[1] in {"kategori", "search"}:
             return None
-    if (parsed.hostname or "").removeprefix("www.").startswith("google."):
+    if host.startswith("google.") or host == "shopping.google.com":
+        return None
+    if host in {"shopee.co.id", "shopee.com.my", "shopee.sg"} and not re.search(
+        r"(?:-i\.\d+\.\d+/?$|^/product/\d+/\d+/?$)", parsed.path, re.I
+    ):
         return None
     return url
 
@@ -235,14 +242,23 @@ _SPECIFICATION_LABEL = re.compile(
     r"gpu|vram|display|layar|screen|resolusi|resolution|panel|port(?:s)?|konektivitas|connectivity)\s*:",
     re.I,
 )
+_SOURCE_SPEC_FIELDS = {
+    "spec_processor": "Processor", "spec_ram": "RAM", "spec_storage": "Storage", "spec_gpu": "GPU",
+    "spec_display": "Display", "spec_screen_size": "Screen size", "spec_os": "OS",
+}
 
 
 def listing_specifications(product: dict[str, Any]) -> tuple[str, ...]:
     """Read structured specs and explicitly labeled specs in the seller description."""
-    value = product.get("specifications")
-    if isinstance(value, (dict, list)):
-        value = json.dumps(value, ensure_ascii=False)
-    specs = specification_lines(text(value))
+    source = product_source_record(product.get("source_record"))
+    specs = []
+    for value in (product.get("specifications") or source.get("specifications"),
+                  product.get("attributes") or source.get("attributes")):
+        if isinstance(value, (dict, list)):
+            value = json.dumps(value, ensure_ascii=False)
+        specs.extend(specification_lines(text(value)))
+    specs.extend(f"{label}: {value}" for key, label in _SOURCE_SPEC_FIELDS.items()
+                 if (value := product.get(key) or source.get(key)))
     description = text(product.get("description")) or ""
     details = (line.strip() for line in re.split(r"[;\r\n]+", description) if _SPECIFICATION_LABEL.match(line))
     return tuple(dict.fromkeys((*specs, *details)))
@@ -256,7 +272,7 @@ def normalize_product(row: dict[str, Any], *, preclassified: bool = False) -> di
     canonical = canonical_url(url) if url else None
     host = (urlsplit(url).hostname or "").casefold() if url else ""
     if ((source_id or "").casefold() == "mock" or (marketplace or "").casefold() == "mockmarket"
-            or host.endswith(".invalid") or host in {"example.com", "example.net", "example.org"}
+            or host.endswith(".invalid") or host.removeprefix("www.") in _EXAMPLE_HOSTS
             or (host in {"tokopedia.com", "www.tokopedia.com"}
                 and re.fullmatch(r"/x/p\d+/?", urlsplit(url).path))):
         return None
@@ -265,6 +281,11 @@ def normalize_product(row: dict[str, Any], *, preclassified: bool = False) -> di
         return None
     currency = (text(row.get("currency")) or "").upper()
     specs = text(row.get("specifications"))
+    source_record = row
+    if "raw_record" in row:
+        source_record = {key: value for key, value in row.items() if key != "raw_record" and value is not None}
+        source_record.update({key: value for key, value in product_source_record(row["raw_record"]).items()
+                              if value is not None})
     return {
         "source_id": source_id,
         "source_product_id": source_key,
@@ -281,5 +302,5 @@ def normalize_product(row: dict[str, Any], *, preclassified: bool = False) -> di
         "canonical_url": canonical,
         "image_url": web_url(row.get("image_url")),
         "scraped_at": text(row.get("scraped_at")),
-        "source_record": json.dumps(row, ensure_ascii=False, sort_keys=True, default=str),
+        "source_record": json.dumps(source_record, ensure_ascii=False, sort_keys=True, default=str),
     }

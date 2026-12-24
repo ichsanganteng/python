@@ -284,11 +284,62 @@ categories:
 source_aliases:
   electronics: elektronik
   electronic: elektronik
+  electronics & accessories: elektronik
+  computer & laptop: elektronik_komputasi_personal
+  computers & laptops: elektronik_komputasi_personal
+  computing: elektronik_komputasi_personal
+  computing devices: elektronik_komputasi_personal
+  laptop & notebook: laptop
+  desktop & pc: desktop
+  mini pc: desktop
+  workstation desktop: desktop
+  computer components: elektronik_komponen_komputer
+  navigation devices: null
   automotive: otomotif
+  passenger cars: null
+  motorcycles: null
+  engine parts: null
+  braking & suspension: null
+  off-road vehicles: null
   security: security_surveillance
   cctv & video surveillance: security_visual_monitoring
+  analog cctv: security_cctv
   emergency, communication & safety: security_surveillance
+  environmental & hazard sensors: security_perimeter_physical
+  emergency communication: null
+  guard tour & tracking: null
+  monitoring infrastructure: security_visual_monitoring
+  electronic locking system: security_electronic_lock
+  biometric security: security_biometric_access
+  access control: security_access_control
+  intercom & visitor management: security_access_control
+  pedestrian barriers: security_physical_access
+  key & asset management: null
+  vehicle barriers: security_physical_access
+  router & access point: security_networking
+  switch & network appliance: security_networking
+  modem: security_networking
+  kabel, transceiver & fiber optic: network_tools
+  security operations: security_cyber_defense
+  cloud & application security: security_cyber_defense
+  endpoint protection: security_cyber_defense
+  data & encryption: null
+  identity & access management (IAM): null
   iot & smart home: null
+  smart home devices: elektronik_smart_home_iot
+  sensors & detectors: null
+  microcontrollers & development boards: null
+  wireless & rf modules: null
+  industrial iot & automation: null
+  smart metering & energy monitoring: null
+  iot gateways & edge devices: null
+  screening & threat detection: null
+  trace & substance detection: null
+  x-ray & metal detection: null
+  under-vehicle inspection: null
+  drone & anti-drone technology: null
+  counter-uas (anti-drone): null
+  autonomous security: null
   telecomm: null
   telecom: null
   telecommunications: null
@@ -340,6 +391,26 @@ taxonomy:
 
   elektronik: {label: Elektronik}
   elektronik_komputasi_personal: {label: Komputasi Personal, parent: elektronik, aliases: [personal computing]}
+  elektronik_komponen_komputer: {label: Komponen Komputer, parent: elektronik}
+  elektronik_cpu:
+    label: Prosesor CPU
+    parent: elektronik_komponen_komputer
+    aliases: [cpu, processors, desktop processor]
+    name_terms: [processor, prosesor, cpu, intel core, amd ryzen]
+    exclude_terms: [laptop, notebook, thinkpad, ideapad, vivobook, zenbook, mini pc, gaming pc, desktop pc, all in one, optiplex, elitedesk, thinkcentre, motherboard, mainboard, bundle, paket, cooler, heatsink, fan, kipas, thermal paste]
+  elektronik_ram:
+    label: Memori RAM
+    parent: elektronik_komponen_komputer
+    aliases: [ram, memory modules, desktop memory]
+    name_terms: [ram, memory module, dimm, sodimm, so dimm, ddr3, ddr4, ddr5]
+    exclude_terms: [laptop, notebook, thinkpad, ideapad, vivobook, zenbook, mini pc, gaming pc, desktop pc, all in one, optiplex, elitedesk, thinkcentre, smartphone, tablet, motherboard, mainboard, graphics card, geforce, radeon, vram, ssd]
+    allow_global: [ram laptop]
+  elektronik_gpu:
+    label: Kartu Grafis
+    parent: elektronik_komponen_komputer
+    aliases: [gpu, graphics cards, video cards, vga card]
+    name_terms: [graphics card, kartu grafis, vga card, vga, geforce rtx, geforce gtx, radeon rx]
+    exclude_terms: [laptop, notebook, thinkpad, ideapad, vivobook, zenbook, mini pc, gaming pc, desktop pc, all in one, monitor, hdmi, cable, kabel, adapter, converter, motherboard, mainboard, cooler, fan, holder]
   elektronik_laptop_gaming:
     label: Laptop Gaming
     parent: elektronik_komputasi_personal
@@ -386,13 +457,13 @@ taxonomy:
     parent: elektronik_smart_living
     aliases: [household appliances, peralatan rumah tangga]
     name_terms: [kulkas, refrigerator, AC inverter, inverter air conditioner, air conditioner, mesin cuci, washing machine, dishwasher, mesin pencuci piring]
-    exclude_terms: [compressor, kompresor, remote, filter replacement, roda dudukan, tatakan roda, rak kulkas, cover mesin cuci]
+    exclude_terms: [compressor, kompresor, remote, filter, roda dudukan, tatakan roda, rak kulkas, cover, sarung, taplak, cleaner, cleaning agent, pembersih, deodorizer, penghilang bau]
   elektronik_smart_home_iot:
     label: Smart Home & IoT
     parent: elektronik_smart_living
     aliases: [smart home, home automation]
     name_terms: [smart plug, smart socket, smart wall switch, smart light switch, zigbee switch, zigbee hub, zigbee gateway, home automation sensor, smart bulb, smart home hub]
-    exclude_terms: [security sensor, door sensor, motion detector, smoke detector]
+    exclude_terms: [security sensor, door sensor, motion detector, smoke detector, socket tester]
   elektronik_imaging_storage_output: {label: "Imaging, Storage & Output", parent: elektronik}
   elektronik_camera_photography:
     label: Camera & Photography
@@ -485,7 +556,7 @@ taxonomy:
     label: Networking Equipment
     parent: security_network_cyber
     aliases: [network equipment, networking, network switches, perangkat jaringan]
-    name_terms: [network switch, switch jaringan, ethernet switch, poe switch, managed switch, unmanaged switch, router, access point, wireless AP, wifi mesh, ethernet adapter, network adapter]
+    name_terms: [network switch, switch jaringan, ethernet switch, poe switch, switch poe, gigabit switch, managed switch, unmanaged switch, router, access point, wireless AP, wifi mesh, ethernet adapter, network adapter, cable modem, modem router, modem fiber]
     context_terms: [switch, networking]
     exclude_terms: [nintendo, hdmi switch, keyboard switch, wall switch, light switch, smart home switch, mechanical switch, exit switch, smart plug, firewall, FortiGate, vehicle, access control]
     equivalents: [network]

@@ -34,14 +34,14 @@ class SerperShoppingProvider(BaseProductProvider):
         try:
             response = self.post_json(ENDPOINT, json_body=body, headers={"X-API-KEY": os.getenv(ENV_KEY, ""),
                                                                          "Content-Type": "application/json"})
-            if response.status_code in (401, 403):
-                return self.result(keyword, category, STATUS_FAILED, started=started, request_url=ENDPOINT,
-                                   error_message=f"API key Serper ditolak (HTTP {response.status_code}).")
             response.raise_for_status()
             data = response.json()
         except Exception as exc:
             status, message = classify_exception(exc)
             return self.result(keyword, category, status, started=started, request_url=ENDPOINT, error_message=message)
+        if not isinstance(data, dict) or data.get("error"):
+            return self.result(keyword, category, STATUS_FAILED, started=started, request_url=ENDPOINT,
+                               error_message="Respons Serper tidak memuat hasil pencarian yang dapat diproses.")
         fetched_at = iso_now()
         products: list[LiveProduct] = []
         for item in data.get("shopping") or []:

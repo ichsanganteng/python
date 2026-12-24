@@ -12,7 +12,7 @@ import requests
 from src.products.categories import load_categories
 from src.products.classification import map_product_category
 from src.products.live.base import (
-    STATUS_BLOCKED, STATUS_FAILED, STATUS_NOT_CONFIGURED, STATUS_RATE_LIMITED, STATUS_SKIPPED,
+    STATUS_AUTH_ERROR, STATUS_BLOCKED, STATUS_FAILED, STATUS_NOT_CONFIGURED, STATUS_RATE_LIMITED, STATUS_SKIPPED,
     STATUS_SUCCESS, BaseProductProvider, LiveProduct, ProviderResult, classify_exception,
 )
 from src.products.normalization import (
@@ -119,8 +119,11 @@ class TokopediaProvider(BaseProductProvider):
                 if response.status_code == 429:
                     status, message = STATUS_RATE_LIMITED, "Feed Tokopedia membatasi laju permintaan (HTTP 429)."
                     break
-                if response.status_code in {401, 403}:
-                    status, message = STATUS_BLOCKED, f"Feed Tokopedia menolak akses (HTTP {response.status_code})."
+                if response.status_code == 401:
+                    status, message = STATUS_AUTH_ERROR, "Autentikasi feed Tokopedia gagal (HTTP 401)."
+                    break
+                if response.status_code == 403:
+                    status, message = STATUS_BLOCKED, "Feed Tokopedia menolak akses (HTTP 403)."
                     break
                 if not 200 <= response.status_code < 300:
                     status, message = STATUS_FAILED, f"Feed Tokopedia mengembalikan HTTP {response.status_code}."

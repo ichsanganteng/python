@@ -12,7 +12,7 @@ import pytest
 from src.database.bundle import export_bundle, import_bundle, inspect_bundle
 from src.database.job_import import import_jobs
 from src.database.maintenance import backup_sqlite, database_report, schema_fingerprint
-from src.products.dataset_import import import_products
+from src.products.dataset_import import commit_products, import_products, prepare_products
 from src.products.importer import import_snapshot
 from src.products.optimize import optimize_products_db
 from src.products.repository import ProductRepository
@@ -119,6 +119,48 @@ def test_import_products_json_with_dict_specifications(tmp_path):
     assert report.inserted == 1
     product = ProductRepository(tmp_path / "p.db").for_categories({"ssd"})[0]
     assert product["source_id"] == "toko_b" and product["currency"] == "IDR" and product["price"] == 1650000
+
+
+def test_legacy_xlsx_preview_and_commit_preserve_original_fields(tmp_path):
+    from openpyxl import Workbook
+
+    path = tmp_path / "legacy.xlsx"
+    workbook = Workbook()
+    sheet = workbook.active
+    header = ["product_id", "product_name", "category", "sub_category", "marketplace", "seller", "price",
+              "product_url", "keyword", "scraped_at", "session_id", "original_price"]
+    sheet.append(header)
+    original = "https://www.tokopedia.com/toko/thinkpad?extParam=search"
+    listing = ["000012", "Lenovo ThinkPad E14 Laptop", "Electronics", "Computing Devices", "Tokopedia", "Penjual A",
+               "Rp 13.499.000", original, "laptop bisnis", "2026-12-20T10:00:00+07:00", "session-a", 14999000]
+    sheet.append(listing)
+    sheet.append(["000013", *listing[1:7], original.replace("search", "other"), *listing[8:]])
+    sheet.append(["000014", *listing[1:6], "gratis", "https://www.tokopedia.com/toko/invalid", *listing[8:]])
+    workbook.save(path)
+
+    target = tmp_path / "catalog.db"
+    plan = prepare_products(path, target_db=target, source="archive")
+    assert (plan.read, plan.will_insert, plan.duplicates_in_file) == (3, 1, 1)
+    assert not target.exists()
+    assert plan.invalid[0]["row"] == 4 and "price" in plan.invalid[0]["reasons"][0]
+    assert plan.issues[0]["row"] == 3 and "baris 2" in plan.issues[0]["reasons"][0]
+    assert plan.preview_rows()[0]["predicted_category"] == "elektronik_laptop_business"
+
+    result = commit_products(plan, target_db=target, report_dir=tmp_path, update_existing=False)
+    assert (result.status, result.inserted) == ("partial", 1)
+    product, = ProductRepository(target).for_categories({"elektronik"})
+    assert (product["source_product_id"], product["marketplace"], product["price"], product["product_url"]) == (
+        "000012", "Tokopedia", 13499000, original,
+    )
+    stored = json.loads(product["source_record"])
+    assert tuple(stored[key] for key in header if key != "original_price") == tuple(listing[:-1])
+    assert int(stored["original_price"]) == 14999000
+
+    conflict = prepare_products(path, target_db=target, source="other")
+    assert (conflict.will_insert, conflict.will_update, conflict.url_conflicts) == (0, 0, 1)
+    assert conflict.preview_rows()[0]["status"] == "URL milik produk lain"
+    result = commit_products(conflict, target_db=target, report_dir=tmp_path, backup_dir=tmp_path, update_existing=False)
+    assert (result.inserted, result.duplicate_url, result.total_products_after) == (0, 1, 1)
 
 
 # ------------------------------------------------------------------------------------------ optimasi katalog

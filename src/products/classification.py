@@ -18,20 +18,43 @@ ACCESSORY_TERMS = (
     "gimbal", "camera stabilizer", "camera collar", "strap dada", "camera flash", "flash kamera", "flashlight mount",
     "video capture card", "mouse pad", "mousepad", "tatakan roda", "dudukan tatakan",
 )
+COMPONENT_GROUP = "elektronik_komponen_komputer"
 TITLE_QUALIFIER = re.compile(r"\s+(?:for|untuk|with|dengan|compatible (?:with|for)|cocok untuk|bonus)\s+", re.I)
 LEADING_PROMOTION = re.compile(r"^\s*\[(?:free|bonus|promo)[^\]]*]\s*", re.I)
 LEGACY_FALLBACK_EXCLUSIONS = {
-    "desktop": ("desktop processor", "prosesor desktop", "CPU processor", "motherboard", "mainboard"),
+    "desktop": ("desktop processor", "prosesor desktop", "CPU processor", "motherboard", "mainboard",
+                "desktop switch", "access control", "face recognition", "fingerprint", "absensi",
+                "speaker", "subwoofer", "soundbar", "alarm clock"),
     "server": ("server processor", "processor server", "prosesor server", "processor socket"),
-    "laptop": ("mainboard", "motherboard", "CPU fan", "graphics card", "desktop processor", "cooling fan"),
-    "network": ("power switch reset", "power reset", "motherboard", "cooling fan"),
+    "laptop": ("mainboard", "motherboard", "CPU fan", "graphics card", "desktop processor", "cooling fan",
+               "speaker bluetooth", "bluetooth speaker", "active speaker", "speaker laptop", "speaker komputer",
+               "speaker multimedia", "speaker tv", "soundbar", "lcd panel", "fan laptop", "meja laptop",
+               "laptop table", "laptop tray", "laptop stand", "stand laptop", "alas laptop"),
+    "network": ("power switch reset", "power reset", "motherboard", "cooling fan", "smart switch",
+                "wall wifi switch", "switch delay", "smart breaker", "low side switch", "timer oven", "landline phone"),
     "network_tools": ("keycap", "wall socket", "stop kontak"),
     "ssd": ("laptop", "notebook", "thinkpad", "vivobook", "yoga pro", "motherboard", "baut", "screw", "mini pc"),
     "smartphone": ("motherboard", "multimeter", "pasta solder", "solder paste", "flux solder", "LCD", "power bank",
                    "powerbank", "action cam"),
-    "monitor": ("layar LED LCD laptop", "LCD laptop", "panel replacement"),
+    "monitor": ("layar LED LCD laptop", "LCD laptop", "panel replacement", "power monitor", "air conditioner",
+                "handheld fan", "socket", "stop kontak", "baby cam", "telephone monitor", "phone logger",
+                "telephone recorder", "tire pressure", "pressure monitor", "energy monitor"),
+    "keyboard": ("keyboard switch", "switch keyboard", "keycap", "key switch set", "keyboard cable",
+                 "kabel keyboard", "spring cable", "coiled cable", "keyboard protector"),
+    "console_adapter": ("access control", "fingerprint", "face recognition", "attendance", "absensi"),
+    "ups": ("security camera", "smart home security", "ip camera", "ip cam", "nvr", "dvr"),
     "label_printer": ("cartridge", "cartridge tinta", "mainboard"),
     "pen_tablet": ("stylus pen universal", "universal stylus pen", "capacitive stylus pen"),
+}
+NETWORK_SWITCH_TERMS = ("ethernet", "gigabit", "poe", "network", "jaringan", "managed", "unmanaged", "vlan", "sfp")
+COMPONENT_EVIDENCE = {
+    "elektronik_cpu": re.compile(
+        r"\b(?:processor|prosesor|cpu)\b.*\b(?:intel|amd|ryzen|lga|socket|pentium|celeron|xeon|athlon)\b"
+        r"|\b(?:intel (?:core [i3579]|xeon|pentium|celeron)|(?:amd )?ryzen [3579])\b"),
+    "elektronik_ram": re.compile(r"\b(?:ddr[345]|lpddr[345]x?)\b.*\b(?:ram|dimm|sodimm|so dimm|memory)\b"
+                                 r"|\b(?:ram|memory module|sodimm|so dimm|dimm)\b.*\b(?:ddr[345]|lpddr[345]x?)\b"),
+    "elektronik_gpu": re.compile(r"\b(?:graphics card|kartu grafis|vga card|geforce|radeon rx)\b"
+                                 r"|\bvga\b.*\b(?:rtx|gtx|radeon|quadro|gddr[3-7])\b"),
 }
 
 
@@ -39,6 +62,22 @@ LEGACY_FALLBACK_EXCLUSIONS = {
 class CategoryMapping:
     code: str | None
     reason: str
+
+
+def device_title(name: str) -> str:
+    return TITLE_QUALIFIER.split(LEADING_PROMOTION.sub("", name), maxsplit=1)[0]
+
+
+def network_switch(title: str) -> bool:
+    return term_in(title, "switch") and any(term_in(title, term) for term in NETWORK_SWITCH_TERMS)
+
+
+def legacy_function_blocked(code: str | None, title: str) -> bool:
+    exclusions = LEGACY_FALLBACK_EXCLUSIONS.get(code, ())
+    if code == "network" and network_switch(title):
+        exclusions = tuple(term for term in exclusions if term != "smart switch")
+    return (any(term_in(title, term) for term in exclusions)
+            or (code == "network" and term_in(title, "switch") and not network_switch(title)))
 
 
 def category_blocks(category: ProductCategory, name: str, usage: str, config: CategoryConfig) -> bool:
@@ -60,21 +99,20 @@ def map_product_category(product: dict[str, Any], *, preserve_legacy: bool = Tru
     taxonomy_input = (source_definition and not source_definition.legacy) or (
         words(source_category) in config.source_aliases and source_code is None)
     if taxonomy_input or not preserve_legacy:
-        name = TITLE_QUALIFIER.split(LEADING_PROMOTION.sub("", name), maxsplit=1)[0]
+        name = device_title(name)
     title = padded(name)
     if (taxonomy_input or not preserve_legacy) and any(term_in(title, term) for term in ACCESSORY_TERMS):
         return CategoryMapping(None, "Nama menunjukkan aksesori, bukan perangkat utama.")
     legacy_sources = () if taxonomy_input or not preserve_legacy else (source_subcategory, source_category)
     legacy = product_category(name, *legacy_sources, config=config)
-    if any(term_in(title, term) for term in LEGACY_FALLBACK_EXCLUSIONS.get(legacy, ())) and (
-        taxonomy_input or not preserve_legacy
-    ):
+    if legacy_function_blocked(legacy, title) and (taxonomy_input or not preserve_legacy):
         legacy = None
     radio = any(term_in(title, term) for term in RADIO_TERMS)
 
     if preserve_legacy and legacy and not radio and (
         (source_definition and source_definition.legacy)
         or (not source_definition and not taxonomy_input)
+        or (source_code == "elektronik_komputasi_personal" and legacy == config.alias_lookup(source_subcategory))
     ):
         return CategoryMapping(legacy, "Kategori lama sesuai dengan fungsi produk.")
 
@@ -89,8 +127,15 @@ def map_product_category(product: dict[str, Any], *, preserve_legacy: bool = Tru
     group = source_code if source_definition and not source_definition.legacy else None
     candidates: list[tuple[int, str, str]] = []
     for code, category in config.categories.items():
-        if (category.legacy or not category.name_terms or not config.is_active(code)
-                or (group and group not in config.path(code)) or category_blocks(category, title, usage, config)):
+        if category.legacy or not category.name_terms:
+            continue
+        path = config.path(code)
+        if (not config.is_active(code) or (group and group not in path)
+                or category_blocks(category, title, usage, config)):
+            continue
+        # A system title can list several installed components.
+        evidence_pattern = COMPONENT_EVIDENCE.get(code)
+        if COMPONENT_GROUP in path and evidence_pattern and (legacy is not None or not evidence_pattern.search(title)):
             continue
         title_match = category.name_matches(branded)
         if radio and not (title_match and any(words(term) in RADIO_TERMS for term in category.name_terms)):

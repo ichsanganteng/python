@@ -115,7 +115,12 @@ def _job_product_needs(job: dict[str, Any], analysis: RoleAnalysis) -> list[Need
     matched = [need for need in job_needs(job) if config.is_active(need.category)]
     if not analysis.role:
         return matched
-    return role_needs(analysis) + [need for need in matched if not config.categories[need.category].legacy]
+    role_matches = [need for need in role_needs(analysis) if config.is_active(need.category)]
+    covered = {need.category for need in role_matches}
+    if analysis.has_tiers:
+        # Preserve the form factor selected by the role profile.
+        covered.update(("laptop", "desktop"))
+    return role_matches + [need for need in matched if need.category not in covered]
 
 
 def analyze_job_role(job: dict[str, Any], role_repository: RoleRepository | None = None) -> RoleAnalysis:
@@ -132,11 +137,11 @@ def _offline_cards(recommendations, mode: str = MODE_OFFLINE) -> list[ProductCar
     for item in recommendations:
         product = item.product
         source = product_source_record(product.get("source_record"))
-        url = product_listing_url(product.get("product_url"), tokopedia=product.get("source_id") == "tokopedia")
+        url = product_listing_url(product.get("product_url"))
         marketplace = product.get("marketplace")
         seller = text(source.get("seller_name")) or text(source.get("seller"))
         if url and urlsplit(url).hostname in {"tokopedia.com", "www.tokopedia.com"}:
-            if source.get("_compact") and marketplace and marketplace.casefold() != "tokopedia":
+            if (source.get("_compact") or product.get("source_id") == "tokopedia") and marketplace and marketplace.casefold() != "tokopedia":
                 seller = seller or marketplace
             marketplace = "Tokopedia"
         elif product.get("source_id") == "plaza it":
@@ -192,7 +197,7 @@ def recommend_offline(job: dict[str, Any], *, repository: ProductRepository | No
     limit = int(limit or load_settings().get("products", {}).get("offline_limit", 4))
     rejected: list[tuple[str, str]] = []
     try:
-        recommendations = recommend_products(needs, repo, limit=limit, job=job, require_listing=True, rejected=rejected)
+        recommendations = recommend_products(needs, repo, limit=limit, job=job, rejected=rejected)
     except (sqlite3.Error, OSError) as exc:
         return ProductRecommendationResult(MODE_OFFLINE, "catalog_unreadable", f"Katalog produk sedang tidak dapat dibaca: {exc}",
                                            needs=needs, fetched_at=iso_now(), search_links=links, role_analysis=analysis)
@@ -200,7 +205,7 @@ def recommend_offline(job: dict[str, Any], *, repository: ProductRepository | No
     if cards:
         status, message = "success", f"{len(cards)} produk dari katalog lokal (data/products.db)."
     else:
-        status, message = "empty", "Katalog tidak memiliki produk dengan listing asli yang cocok untuk lowongan ini."
+        status, message = "empty", "Katalog tidak memiliki produk yang cocok untuk lowongan ini."
     return ProductRecommendationResult(MODE_OFFLINE, status, message, cards=cards, needs=needs, fetched_at=iso_now(),
                                        elapsed_ms=int((time.perf_counter() - started) * 1000), products_found=len(cards),
                                        search_links=links, role_analysis=analysis, rejected=rejected)

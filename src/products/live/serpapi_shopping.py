@@ -9,7 +9,7 @@ import os
 import time
 
 from src.products.live.base import (
-    SOURCE_QUALITY_STRUCTURED, STATUS_FAILED, STATUS_NOT_CONFIGURED, BaseProductProvider, LiveProduct, ProviderResult,
+    SOURCE_QUALITY_STRUCTURED, STATUS_AUTH_ERROR, STATUS_FAILED, STATUS_NOT_CONFIGURED, BaseProductProvider, LiveProduct, ProviderResult,
     classify_exception,
 )
 from src.products.normalization import currency_from_text, parse_price_text, web_url
@@ -41,9 +41,13 @@ class SerpApiShoppingProvider(BaseProductProvider):
         except Exception as exc:
             status, message = classify_exception(exc)
             return self.result(keyword, category, status, started=started, request_url=ENDPOINT, error_message=message)
-        if data.get("error"):
+        if not isinstance(data, dict) or data.get("error"):
+            error = str(data.get("error") or "") if isinstance(data, dict) else ""
+            if "invalid api key" in error.casefold():
+                return self.result(keyword, category, STATUS_AUTH_ERROR, started=started, request_url=ENDPOINT,
+                                   error_message="API key SerpAPI ditolak.")
             return self.result(keyword, category, STATUS_FAILED, started=started, request_url=ENDPOINT,
-                               error_message=str(data["error"]))
+                               error_message="Respons SerpAPI memuat kesalahan pencarian.")
         fetched_at = iso_now()
         products: list[LiveProduct] = []
         for item in data.get("shopping_results") or []:

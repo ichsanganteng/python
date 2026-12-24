@@ -21,7 +21,7 @@ Dokumen ini menjelaskan format file yang diterima `scripts/import_products.py` d
 | `canonical_url` | TEXT UNIQUE | URL tanpa parameter pelacakan; mencegah duplikat lintas sumber. |
 | `image_url` | TEXT | URL gambar (gambar **tidak** diunduh; hanya URL disimpan). |
 | `scraped_at` | TEXT | Waktu pengambilan ISO 8601. Data lama tidak menimpa data yang lebih baru. |
-| `source_record` | TEXT NOT NULL | JSON data sumber, termasuk kategori, subkategori, ID, penjual, kata kunci, atribut, dan alasan pemetaan jika tersedia. |
+| `source_record` | TEXT NOT NULL | JSON data sumber, termasuk kategori, subkategori, ID, penjual, harga asli, kata kunci, kolom metadata tambahan, dan alasan pemetaan jika tersedia. |
 
 Indeks: kunci utama `(source_id, source_product_id)`, `canonical_url` UNIQUE, `idx_products_category`,
 `idx_products_scraped_at`.
@@ -52,17 +52,21 @@ Format: `.csv`, `.json` (daftar objek atau kunci `products`), `.jsonl`, `.xlsx`.
 | `price` | tidak | `13499000`, `13.499.000`, `Rp 13.499.000`, `1,500,000.00`, `$199.99` | Harus angka positif; teks tak terbaca → ditolak. Rentang (`Rp 1.000.000 - Rp 2.000.000`) memakai nilai terendah. |
 | `currency` | tidak | kode 3 huruf | Default `IDR` bila harga ada. |
 | `description` | tidak | teks | |
-| `specifications` | tidak | JSON objek, atau `RAM: 16 GB; SSD: 512 GB` | Disimpan sebagai JSON. |
+| `specifications` | tidak | JSON objek, teks, atau `RAM: 16 GB; SSD: 512 GB` | Format yang diberikan sumber tersedia di `source_record`. |
 | `attributes` | tidak | JSON objek atau teks | Atribut tambahan untuk memeriksa fungsi produk. |
 | `image_url` | tidak | URL http(s) | Hanya URL; tidak mengunduh gambar. |
-| `scraped_at` | tidak | ISO 8601 (`2026-12-20T10:00:00+07:00`) | Default waktu impor. |
+| `scraped_at` | tidak | ISO 8601 (`2026-12-20T10:00:00+07:00`) | Boleh kosong jika waktu scraping tidak tersedia. |
+
+File lama juga dapat menggunakan `name` atau `title`, `url` atau `link`, `seller`,
+`source_website`, `sub_category`, dan `keyword`.
 
 ## Validasi, duplikasi, dan relevansi
 
 - **Validasi baris** (`--dry-run` menampilkan alasan per baris): nama, URL, harga, mata uang, kategori, waktu, gambar.
 - **Duplikat dalam file** diproses sekali per identitas produk atau URL kanonis.
-- **Duplikat di database**: identitas `(source_id, source_product_id)` sama → diperbarui bila data lebih baru,
-  `unchanged` bila sama; `canonical_url` milik produk lain → `duplicate_url` (tidak ditulis).
+- Identitas yang sudah tersimpan dilewati secara default pada CLI maupun Admin Data. Untuk pembaruan yang
+  disengaja, gunakan `--update-existing` atau pilih **Perbarui data yang sudah ada**. Impor melaporkan URL
+  kanonis yang dimiliki produk lain sebagai `duplicate_url`.
 - **Relevansi** dinilai ulang saat rekomendasi. Kategori baru menggunakan bukti fungsi, pengecualian produk aksesori,
   dan hubungan dengan kebutuhan lowongan.
 - **Dilarang**: harga/URL/spesifikasi fiktif, gambar tidak sesuai, data duplikat, tautan pencarian sebagai produk.

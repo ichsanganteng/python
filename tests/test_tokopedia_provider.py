@@ -6,7 +6,9 @@ import json
 import pytest
 import requests
 
-from src.products.live.base import STATUS_BLOCKED, STATUS_EMPTY, STATUS_FAILED, STATUS_NOT_CONFIGURED, STATUS_RATE_LIMITED, STATUS_SKIPPED
+from src.products.live.base import (
+    STATUS_AUTH_ERROR, STATUS_BLOCKED, STATUS_EMPTY, STATUS_FAILED, STATUS_NOT_CONFIGURED, STATUS_RATE_LIMITED, STATUS_SKIPPED,
+)
 from src.products.live.service import build_providers
 from src.products.live.tokopedia import TokopediaProvider, normalize_tokopedia_product
 from src.products.recommendation import NeedMatch
@@ -83,7 +85,7 @@ def test_feed_request_and_pagination_with_archived_product(provider, monkeypatch
     assert requests_sent[1][1]["json"] == {"keyword": "switch ethernet", "limit": 10, "cursor": "page-2"}
 
 
-@pytest.mark.parametrize(("code", "expected"), [(401, STATUS_BLOCKED), (403, STATUS_BLOCKED), (429, STATUS_RATE_LIMITED),
+@pytest.mark.parametrize(("code", "expected"), [(401, STATUS_AUTH_ERROR), (403, STATUS_BLOCKED), (429, STATUS_RATE_LIMITED),
                                                  (302, STATUS_FAILED), (200, STATUS_EMPTY)])
 def test_feed_reports_http_and_empty_responses(provider, monkeypatch, code, expected):
     calls = []
