@@ -26,7 +26,7 @@ CATEGORY_CLASS = {"Sangat Relevan": "very-relevant", "Relevan": "relevant", "Cuk
 def inject_css() -> None:
     css_path = ASSETS_DIR / "style.css"
     if css_path.exists():
-        st.markdown(f"<style>{css_path.read_text(encoding='utf-8')}</style>", unsafe_allow_html=True)
+        st.html(css_path)
 
 
 def hero(title: str, subtitle: str) -> None:

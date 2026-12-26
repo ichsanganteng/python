@@ -12,7 +12,7 @@ Tujuan proyek: (1) pipeline end-to-end Speech Recognition → NLP → Web Scrapi
 
 ## Fitur
 
-- **Dua mode data** di sidebar. *Dataset offline (SQLite)* membaca `data/voicejob.db` dan `data/products.db`. *Live scraping* juga memanggil adapter lowongan dan provider produk online. Detail lowongan menampilkan katalog SQLite terlebih dahulu, lalu hasil online dengan status masing-masing sumber. Browser dapat meminta gambar produk dari host asalnya di kedua mode.
+- **Dua mode data** di navigasi atas. *Dataset offline (SQLite)* membaca `data/voicejob.db` dan `data/products.db`. *Live scraping* juga memanggil adapter lowongan dan provider produk online. Detail lowongan menampilkan katalog SQLite terlebih dahulu, lalu hasil online dengan status masing-masing sumber. Browser dapat meminta gambar produk dari host asalnya di kedua mode.
 - Rekam suara di browser, unggah audio (WAV/MP3/M4A/OGG/FLAC/WEBM), atau ketik teks; transkripsi Faster-Whisper (CPU, int8) Bahasa Indonesia dengan koreksi dan validasi audio.
 - NLP rule-based: normalisasi, intent, 15 parameter (posisi, lokasi 38 provinsi, skill, gaji Rupiah, pendidikan, pengalaman, jenis dan mode kerja).
 - Scraper lowongan modular: Kalibrr, LokerIndonesia, Dealls, Karirhub Kemnaker, Jooble (API, key opsional), Remotive (API): rate limit, timeout, retry + backoff, deteksi perubahan struktur, logging, dedup, dataset raw dan cleaned (CSV/JSON) + SQLite.
@@ -51,7 +51,7 @@ Python 3.11 · Faster-Whisper 1.2.1 · scikit-learn 1.9.1 · pandas 3.1.2 · Req
 
 ```
 voicejob-ai/
-├── app/                      # Streamlit: main.py (sidebar mode data), pages/ (10 halaman), components/
+├── app/                      # Streamlit: main.py (navigasi dan mode data), pages/ (10 halaman), components/
 ├── src/
 │   ├── perception/           # speech_recognition.py
 │   ├── nlp/                  # preprocessing, intent, entity, salary, location, dictionaries, processor
@@ -98,6 +98,16 @@ if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 Gunakan `.env.example` untuk mengetahui nama variabel. Isi `VOICEJOB_ADMIN_PASSWORD` untuk membuka Admin Data. Isi kredensial hanya untuk provider yang memiliki izin. Konfigurasi path dan provider berada di `config/settings.yaml`. Jalankan `python -m pip check` setelah membuat environment jika penyiapan dependensi gagal.
 
 ZIP distribusi berisi source, konfigurasi contoh, skema, template, dan fixture uji. Untuk memakai data tim, impor salinan bundel sesuai [Panduan distribusi database](docs/DATABASE_DISTRIBUTION.md). Untuk menguji dengan file CSV/XLSX sendiri, unggah lewat Admin Data atau simpan file dalam `data/import/` sebelum memanggilnya dari form. Katalog `data/products.db` dibuat saat impor produk pertama. Riwayat, laporan dan backup tersedia di Admin Data. [Panduan uji manual pascapembaruan](docs/UJI_MANUAL_PASCAPEMBARUAN.md).
+
+## Dashboard
+
+Gunakan filter posisi, provinsi, pengalaman, dan tipe pekerjaan untuk mencari lowongan aktif di SQLite. Dashboard menampilkan lowongan aktif terbaru hingga sesi memiliki hasil pemeringkatan dari Pencarian Suara. Pilih kartu untuk melihat kebutuhan perangkat dari katalog SQLite dan buka detail lowongan untuk melihat hasil provider saat mode Live aktif. Pilih **Mode data** di navigasi atas untuk mengganti mode.
+
+Angka Dashboard dihitung dari database yang terhubung. Instalasi baru dapat menampilkan nol sampai dataset lowongan atau produk diimpor. Jika Dashboard yang terbuka masih memakai tampilan lama, hentikan proses lama dengan `Ctrl+C`, lalu jalankan `run.bat` dari folder proyek terbaru.
+
+Di **Pencarian Suara**, pilih **Lowongan** atau **Produk**, lalu rekam suara, unggah audio, atau ketik perintah. Tombol pencarian dapat langsung mentranskripsikan audio setelah persetujuan diberikan. Pada hasil lowongan, pilih posisi untuk membuka detail dan perangkat pendukung. Pada hasil produk, pilih item lalu klik **Buka listing asli**.
+
+Unggah CSV/XLSX berisi `product_name` dan `product_url` lewat **Admin Data → Import Produk**. Jalankan preview dan konfirmasi. Produk yang tersimpan dapat dicari dari Pencarian Suara serta dibuka di Katalog Produk. `localhost` membaca database yang terhubung ke instalasi lokal. Streamlit Cloud menggunakan database di lingkungannya sendiri kecuali kedua instalasi sengaja dikonfigurasi memakai data yang sama.
 
 ## Menjalankan aplikasi dan tes
 

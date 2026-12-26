@@ -342,5 +342,33 @@
   "invalid_reasons": {},
   "processing_time_ms": 62,
   "generated_at": "2026-12-20T09:23:01+00:00"
+ },
+ {
+  "raw_count": 178,
+  "valid_count": 178,
+  "duplicate_count": 1,
+  "invalid_count": 0,
+  "cleaned_count": 177,
+  "non_indonesia_count": 0,
+  "expired_count": 116,
+  "completeness_pct": {
+   "company_name": 100.0,
+   "category": 100.0,
+   "province": 97.2,
+   "city": 99.4,
+   "job_type": 100.0,
+   "work_mode": 37.9,
+   "education_level": 71.2,
+   "experience_level": 94.4,
+   "required_skills": 88.7,
+   "salary_min": 45.8,
+   "job_description": 100.0,
+   "qualifications": 74.6,
+   "posted_date": 100.0,
+   "expired_date": 28.2
+  },
+  "invalid_reasons": {},
+  "processing_time_ms": 388,
+  "generated_at": "2026-12-26T13:47:26+00:00"
  }
 ]

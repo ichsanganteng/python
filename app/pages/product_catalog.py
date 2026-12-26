@@ -14,6 +14,7 @@ import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
 
 from app.components.product_categories import choose_product_category  # noqa: E402
+from app.components.product_catalog import show_catalog_listings  # noqa: E402
 from app.components.state import get_live_service, init_state  # noqa: E402
 from app.components.ui import data_mode_badge, hero, inject_css  # noqa: E402
 from src.config import get_path  # noqa: E402
@@ -60,11 +61,7 @@ if db.is_file():
         if rows:
             local_urls = {canonical_url(url) for row in rows if (url := product_listing_url(row["product_url"]))}
             st.caption(f"{len(rows)} hasil terbaru · maksimum 100")
-            st.dataframe([
-                {"Produk": row["product_name"], "Merek": row["brand"], "Kategori": registry.path_label(row["category"]),
-                 "Harga": row["price"], "Mata uang": row["currency"], "Marketplace": row["marketplace"],
-                 "Diambil": row["scraped_at"], "URL": row["product_url"]} for row in rows
-            ], hide_index=True, width="stretch")
+            show_catalog_listings(rows)
         else:
             st.info("Tidak ada produk yang cocok dengan pencarian ini.")
     except (sqlite3.Error, OSError):

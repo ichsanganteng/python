@@ -1,6 +1,6 @@
 """Detail lowongan dan perangkat pendukung bagi lowongan terpilih.
 
-Jalur data rekomendasi produk mengikuti mode di sidebar:
+Jalur data rekomendasi produk mengikuti mode yang dipilih di navigasi atas:
 - offline : katalog SQLite lokal (data/products.db), tanpa permintaan jaringan;
 - live    : katalog SQLite dan hasil provider online dengan status per sumber dan tombol coba ulang.
 Tautan pencarian marketplace tetap disediakan sebagai fitur tambahan dan dibedakan dari produk hasil pengambilan.

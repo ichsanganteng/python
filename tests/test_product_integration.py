@@ -191,7 +191,9 @@ def test_text_search_and_job_selection(role, expected, tmp_repo, catalog, monkey
         "required_skills": ["Figma"] if role == "Graphic Designer" else [],
     }], data_mode="offline")
     monkeypatch.setattr(state, "get_repo", lambda: tmp_repo)
-    search = AppTest.from_file(str(PAGES / "voice_search.py")).run()
+    search = AppTest.from_file(str(PAGES / "voice_search.py"))
+    search.session_state["voice_input_tab"] = "⌨️ Input teks"
+    search.run()
     search.text_area[0].set_value(f"Cari lowongan {role} di Bandung")
     next(button for button in search.button if "Cari lowongan" in button.label).click().run()
     assert not search.exception, [error.value for error in search.exception]

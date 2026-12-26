@@ -1,7 +1,10 @@
 """Halaman Dashboard: ringkasan data aktual dari SQLite."""
 from __future__ import annotations
 
+import sqlite3
 import sys
+from base64 import b64encode
+from html import escape
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -12,46 +15,177 @@ import pandas as pd  # noqa: E402
 import plotly.express as px  # noqa: E402
 import streamlit as st  # noqa: E402
 
+from app.components.job_detail import show_job_detail  # noqa: E402
 from app.components.state import get_repo, init_state  # noqa: E402
 from app.components.ui import (  # noqa: E402
+    ASSETS_DIR,
     SheetSpec,
-    data_mode_badge,
     export_buttons,
-    hero,
     inject_css,
-    metric_card,
+    location_text,
     notes_frame,
+    salary_text,
     summary_frame,
 )
+from src.config import get_path  # noqa: E402
+from src.products.normalization import product_listing_url  # noqa: E402
+from src.products.repository import ProductRepository  # noqa: E402
+from src.products.service import recommend_offline  # noqa: E402
 from src.utils.time_utils import format_wib  # noqa: E402
 
 inject_css()
 init_state()
-hero("Dashboard VoiceJob AI", "Ringkasan dataset lowongan kerja Indonesia yang tersimpan dan aktivitas pencarian.")
-
 repo = get_repo()
 stats = repo.dashboard_stats()
-PALETTE = ["#1f4e79", "#2e8b57", "#b7791f", "#b23a48", "#6b7280", "#2f6ea5", "#8c6d31", "#5b8e7d"]
+PALETTE = ["#5c3bc2", "#30865f"]
 
-data_mode_badge(st.session_state["data_mode"], stats.get("last_scraped_at"))
-c1, c2, c3, c4 = st.columns(4)
-with c1:
-    metric_card("Total lowongan", stats["total_jobs"],
-                f"{stats.get('active_jobs', '-')} aktif per hari ini · {stats['jobs_with_salary']} mencantumkan gaji")
-with c2:
-    metric_card("Sumber data", stats["total_sources"], ", ".join(s["label"] for s in stats["by_source"]) or "-")
-with c3:
-    metric_card("Total perusahaan", stats["total_companies"])
-with c4:
-    metric_card("Jumlah pencarian", stats["total_searches"])
 
-st.caption(f"Pembaruan data terakhir: **{format_wib(stats['last_scraped_at'])}** · "
-           f"Seluruh waktu ditampilkan dalam zona Asia/Jakarta (WIB).")
+def _page_link(file: str, label: str, icon: str, *, stretch: bool = False) -> None:
+    if st.session_state.get("workspace_navigation"):
+        st.page_link(Path(__file__).with_name(file), label=label, icon=icon, width="stretch" if stretch else "content")
 
-if stats["total_jobs"] == 0:
-    st.info("Database masih kosong. Jalankan scraper lewat halaman **Database Lowongan** atau "
-            "`python scripts/run_scraper.py --keywords-file data/test_dataset/scrape_keywords.txt`.")
+
+def _section_title(title: str, subtitle: str = "") -> None:
+    caption = f"<p>{escape(subtitle)}</p>" if subtitle else ""
+    st.html(f'<div class="vj-dashboard-panel-title"><h2>{escape(title)}</h2>{caption}</div>')
+
+
+def _job_preview(job: dict, score: float | None) -> None:
+    details = " · ".join(str(job[k]) for k in ("job_type", "experience_level") if job.get(k))
+    score_badge = f'<span class="vj-job-score">Skor {score:.0f}%</span>' if score is not None else ""
+    st.html(f'<article class="vj-job-preview">{score_badge}'
+            f'<div class="vj-company">{escape(job.get("company_name") or "Perusahaan tidak dicantumkan")}</div>'
+            f'<h3>{escape(job["job_title"])}</h3>'
+            f'<p class="vj-job-meta">{escape(location_text(job))}</p>'
+            f'<p class="vj-job-meta">{escape(details)}</p>'
+            f'<p class="vj-job-salary">{escape(salary_text(job))}</p></article>')
+    st.button("Pilih perangkat", key=f"dash_job_{job['job_id']}", icon=":material/computer:", type="tertiary",
+              on_click=st.session_state.update, args=({"dashboard_product_job": job["job_id"]},))
+
+
+@st.dialog("Detail lowongan", width="large")
+def _open_job_detail(job: dict) -> None:
+    show_job_detail(job)
+
+
+def _show_dashboard_products(job: dict | None, catalog: ProductRepository) -> None:
+    _section_title("Rekomendasi Produk", f'Untuk posisi {job["job_title"]}' if job else "Perangkat pendukung pekerjaan")
+    tier = st.segmented_control("Tingkat spesifikasi", ["Minimum", "Standard"], default="Minimum", required=True,
+                                label_visibility="collapsed", key="dash_product_tier", width="stretch")
+    if job is None:
+        st.caption("Pilih salah satu lowongan untuk melihat perangkat yang sesuai.")
+    else:
+        st.caption("Katalog lokal (SQLite)")
+        result = recommend_offline(job, repository=catalog)
+        levels = {"Minimum", "Standard"} if tier == "Minimum" else {"Standard"}
+        cards = [card for card in result.cards if card.match_level in levels]
+        if not cards:
+            st.caption(result.message if not result.cards else "Belum ada listing yang terverifikasi untuk tingkat ini.")
+            cards = [card for card in result.cards if tier == "Minimum" and card.match_level == "Partial Match"]
+        for card in cards[:3]:
+            name = escape(card.name)
+            if url := product_listing_url(card.product_url):
+                name = f'<a href="{escape(url, quote=True)}" target="_blank" rel="noopener noreferrer">{name} ↗</a>'
+            st.html(f'<div class="vj-product-preview"><strong>{name}</strong>'
+                    f'<span>{escape(card.match_level)} · {escape(card.price_text)}</span></div>')
+        if st.button("Buka detail lowongan", icon=":material/open_in_full:", key="dash_job_detail"):
+            _open_job_detail(job)
+    _page_link("product_catalog.py", "Lihat katalog lengkap", ":material/arrow_forward:", stretch=True)
+
+
+facade = b64encode((ASSETS_DIR / "dashboard-facade.webp").read_bytes()).decode("ascii")
+mode_label = "Mode Live" if st.session_state["data_mode"] == "live" else "Dataset offline (SQLite)"
+st.html(f'<section class="vj-dashboard-hero"><img class="vj-facade" aria-hidden="true" alt="" '
+        f'src="data:image/webp;base64,{facade}"><span class="vj-dashboard-mode">{mode_label}</span>'
+        '<h1>Selamat datang di <span>VoiceJob AI</span></h1>'
+        '<p>Temukan lowongan kerja di Indonesia lewat suara atau teks, lalu lihat perangkat yang sesuai dengan posisi pilihanmu.</p>'
+        '</section>')
+
+active_filters = st.session_state.get("dashboard_filters", {})
+with st.form("dashboard_search"):
+    position, location, experience, job_type, action = st.columns([1.45, 1.15, 1, 1, 1.12], vertical_alignment="bottom")
+    keyword = position.text_input("Posisi pekerjaan", value=active_filters.get("keyword", ""),
+                                  placeholder="Contoh: UI Designer, Data Analyst", max_chars=120)
+    search_filters = {"keyword": keyword.strip()}
+    for column, field, label, all_label in (
+        (location, "province", "Lokasi", "Semua lokasi"),
+        (experience, "experience_level", "Pengalaman", "Semua level"),
+        (job_type, "job_type", "Tipe pekerjaan", "Semua tipe"),
+    ):
+        options = [None, *repo.distinct_values(field)]
+        default = active_filters.get(field)
+        search_filters[field] = column.selectbox(label, options, index=options.index(default) if default in options else 0,
+                                                 format_func=lambda v, fallback=all_label: v or fallback)
+    with action:
+        if st.form_submit_button("Cari lowongan", icon=":material/search:", key="vj_search_submit", type="primary", width="stretch"):
+            st.session_state["dashboard_filters"] = active_filters = search_filters
+            st.session_state.pop("dashboard_product_job", None)
+
+catalog = ProductRepository(get_path("products_database"))
+try:
+    product_count = sum(catalog.category_counts().values())
+except (sqlite3.Error, OSError):
+    product_count = None
+
+with st.container(key="vj_overview"):
+    voice, *metrics = st.columns([1.78, 1, 1, 1, 1], gap="small")
+    with voice, st.container(key="vj_voice_card"):
+        st.html('<div class="vj-dashboard-tile"><h2>Cari lowongan dengan suara</h2>'
+                '<p>Sebutkan posisi, lokasi, atau keahlian yang kamu cari.</p></div>')
+        _page_link("voice_search.py", "Mulai pencarian suara", ":material/mic:", stretch=True)
+    for column, (key, icon, label, value) in zip(metrics, (
+        ("jobs", "work_outline", "Lowongan aktif", stats["active_jobs"]),
+        ("companies", "apartment", "Perusahaan", stats["total_companies"]),
+        ("products", "shopping_cart", "Produk tersimpan", product_count),
+        ("search", "search", "Pencarian hari ini", stats["searches_today"]),
+    )):
+        with column, st.container(key=f"vj_stat_{key}"):
+            st.markdown(f":material/{icon}:")
+            number = f"{value:,}".replace(",", ".") if value is not None else "—"
+            st.html(f'<div class="vj-dashboard-stat"><strong>{number}</strong><span>{label}</span></div>')
+
+scores = {}
+result = st.session_state.get("pipeline_result")
+ranking = result.ranking if result else None
+if active_filters or not ranking or not ranking.ranked:
+    jobs = repo.fetch_jobs(**active_filters, include_expired=False, limit=4)
+    jobs_title = "Hasil pencarian lowongan" if active_filters else "Lowongan aktif terbaru"
+else:
+    records = [item.to_record() for item in ranking.ranked[:4]]
+    jobs = [item.scored.job for item in ranking.ranked[:4]]
+    scores = {record["job_id"]: record["score_percent"] for record in records}
+    jobs_title = "Rekomendasi lowongan untukmu"
+
+ai, listings, products = st.columns([1, 2.2, 1.22], gap="medium")
+with ai, st.container(key="vj_ai_card"):
+    st.markdown(":material/auto_awesome:")
+    _section_title("Analisis AI & Rekomendasi", "Ceritakan keahlian dan posisi yang kamu inginkan. VoiceJob AI memberi peringkat lowongan dari hasil pencarianmu.")
+    _page_link("voice_search.py", "Mulai analisis", ":material/auto_awesome:", stretch=True)
+with listings, st.container(key="vj_dashboard_jobs"):
+    with st.container(horizontal=True, vertical_alignment="center"):
+        _section_title(jobs_title)
+        _page_link("recommendations.py" if scores else "job_database.py", "Lihat semua", ":material/arrow_forward:")
+    if jobs:
+        for first in range(0, len(jobs), 2):
+            for offset, (column, job) in enumerate(zip(st.columns(2), jobs[first:first + 2])):
+                with column.container(key=f"vj_job_card_{first + offset}"):
+                    _job_preview(job, scores.get(job["job_id"]))
+    elif stats["total_jobs"] == 0:
+        st.info("Database lowongan masih kosong. Impor dataset di Admin Data atau ambil data dari halaman Database Lowongan.")
+        _page_link("admin_data.py", "Buka Admin Data", ":material/folder_open:")
+    else:
+        st.info("Belum ada lowongan aktif yang cocok. Coba ubah filter atau buka Database Lowongan.")
+with products, st.container(key="vj_products_panel"):
+    selected_id = st.session_state.get("dashboard_product_job")
+    selected_job = next((job for job in jobs if job["job_id"] == selected_id), jobs[0] if jobs else None)
+    _show_dashboard_products(selected_job, catalog)
+
+if not stats["total_jobs"]:
     st.stop()
+
+st.subheader("Statistik dataset lowongan")
+st.caption(f"{stats['total_jobs']:,} lowongan dari {stats['total_sources']} sumber · "
+           f"{stats['jobs_with_salary']:,} mencantumkan gaji · Pembaruan terakhir {format_wib(stats['last_scraped_at'])}.")
 
 
 def _bar(rows: list[dict], title: str, key: str, horizontal: bool = True, top: int = 15) -> None:

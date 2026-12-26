@@ -11,3 +11,11 @@ gatherUsageStats = false
 
 [client]
 showErrorDetails = "stacktrace"
+
+[theme]
+base = "light"
+primaryColor = "#5437b8"
+backgroundColor = "#f5f3fc"
+secondaryBackgroundColor = "#eeebfa"
+textColor = "#17152c"
+font = "sans-serif"

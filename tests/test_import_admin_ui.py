@@ -209,6 +209,14 @@ def test_ui_rejects_missing_columns_empty_file_and_bad_path(isolated):
     assert not [b for b in at.button if b.key == "products_commit"], "tanpa rencana valid tidak ada tombol konfirmasi"
 
 
+def test_ui_directs_product_file_to_product_import_tab(isolated):
+    tmp_path, _ = isolated
+    products = _csv(tmp_path / "produk.csv", PRODUCT_HEADER, _laptop_rows(1))
+    page = _run_import_via_ui("jobs", products)
+    assert any("Buka tab Import Produk" in error.value for error in page.error)
+    assert not (tmp_path / "products.db").exists()
+
+
 def test_ui_delete_history_keeps_main_data(isolated):
     tmp_path, repo = isolated
     at = _confirm(_run_import_via_ui("products", _csv(tmp_path / "p.csv", PRODUCT_HEADER, _laptop_rows(2))), "products")

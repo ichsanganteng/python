@@ -207,6 +207,8 @@ def prepare_jobs(path: Path, *, source: str, repo: Repository | None = None, max
         raise ValueError("File kosong: tidak ada baris data setelah header.")
     missing = [c for c in REQUIRED_COLUMNS if c not in rows[0]]
     if missing:
+        if {"product_name", "product_url"} <= rows[0].keys():
+            raise ValueError("File ini berisi produk. Buka tab Import Produk di Admin Data, lalu unggah file yang sama.")
         raise ValueError(f"Kolom wajib tidak ada: {missing}. Kolom tersedia: {sorted(rows[0])}. Lihat docs/JOB_DATA_SCHEMA.md.")
 
     raw_records: list[dict[str, Any]] = []

@@ -220,6 +220,8 @@ class Repository:
                 "total_sources": q("SELECT COUNT(DISTINCT source) FROM jobs")[0][0],
                 "total_companies": q("SELECT COUNT(DISTINCT company_name) FROM jobs WHERE company_name IS NOT NULL")[0][0],
                 "total_searches": q("SELECT COUNT(*) FROM search_history")[0][0],
+                "searches_today": q("SELECT COUNT(*) FROM search_history "
+                                    "WHERE date(created_at, '+7 hours') = date('now', '+7 hours')")[0][0],
                 "last_scraped_at": (q("SELECT MAX(scraped_at) FROM jobs")[0][0]),
                 "jobs_with_salary": q("SELECT COUNT(*) FROM jobs WHERE salary_min IS NOT NULL OR salary_max IS NOT NULL")[0][0],
                 "by_category": [dict(r) for r in q("SELECT COALESCE(category,'Tidak diketahui') AS label, COUNT(*) AS total FROM jobs GROUP BY label ORDER BY total DESC")],

@@ -132,7 +132,9 @@ def page(tmp_repo, monkeypatch):
     tmp_repo.upsert_jobs([dict(base, job_id="a", job_title="Admin", job_url="https://x/a", fingerprint="a"),
                           dict(base, job_id="b", job_title="Data Analyst", job_url="https://x/b", fingerprint="b")])
     monkeypatch.setattr("app.components.state.get_repo", lambda: tmp_repo)
-    return AppTest.from_file(PAGE, default_timeout=120).run()
+    page = AppTest.from_file(PAGE, default_timeout=120)
+    page.session_state["voice_input_tab"] = "⌨️ Input teks"
+    return page.run()
 
 
 def _type(at, text):

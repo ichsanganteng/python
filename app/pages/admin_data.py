@@ -217,6 +217,9 @@ def _import_section(kind: str) -> None:
             st.metric("Ditolak cleaner", sum(report.rejected_by_cleaner.values()))
         else:
             st.metric("Tidak berubah", report.unchanged)
+            if report.status != "failed" and st.session_state.get("workspace_navigation"):
+                st.page_link(Path(__file__).with_name("product_catalog.py"), label="Buka Katalog Produk",
+                             icon=":material/shopping_cart:")
         if report.invalid or report.issues:
             with st.expander("Detail kesalahan per baris"):
                 st.dataframe(pd.DataFrame([{**item, "reasons": " · ".join(item["reasons"])}
