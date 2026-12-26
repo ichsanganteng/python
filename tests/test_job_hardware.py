@@ -302,6 +302,7 @@ def test_ui_master_preview_commit_and_fail_closed(roles, tmp_path, monkeypatch):
     from app.components import state
 
     monkeypatch.setattr(state, "get_repo", lambda: Repository(roles.db_path))
+    monkeypatch.setitem(load_settings()["paths"], "import_dir", str(tmp_path))
     monkeypatch.setenv("VOICEJOB_ADMIN_PASSWORD", "")
     page = AppTest.from_file(str(ADMIN)).run()
     assert not page.exception and not page.get("file_uploader") and not page.get("download_button")

@@ -54,7 +54,8 @@ class ProductRepository:
                     products.append(dict(row))
         return products
 
-    def search(self, category: str | None = None, query: str = "", *, limit: int = 100) -> list[dict]:
+    def search(self, category: str | None = None, query: str = "", *, limit: int = 100,
+               include_uncategorized: bool = False) -> list[dict]:
         if not self.path.is_file():
             return []
         filters = []
@@ -66,7 +67,7 @@ class ProductRepository:
         if query.strip():
             filters.append("instr(lower(product_name || ' ' || coalesce(brand, '')), lower(?)) > 0")
             params.append(query.strip())
-        elif category is None:
+        elif category is None and not include_uncategorized:
             filters.append("category IS NOT NULL")
         where = "WHERE " + " AND ".join(filters) if filters else ""
         with closing(open_readonly(self.path)) as connection:

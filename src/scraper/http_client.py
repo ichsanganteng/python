@@ -84,7 +84,7 @@ class HttpClient:
         if elapsed < self.rate_limit_sec:
             time.sleep(self.rate_limit_sec - elapsed)
 
-    def get(self, url: str, params: dict | None = None) -> requests.Response:
+    def get(self, url: str, params: dict | None = None, *, allow_redirects: bool = True) -> requests.Response:
         """GET dengan retry. Melempar ScraperBlockedError (403/401) atau ScraperNetworkError."""
         last_error: Exception | None = None
         for attempt in range(1, self.max_retries + 1):
@@ -94,9 +94,12 @@ class HttpClient:
             self.stats.requests_made += 1
             t0 = time.perf_counter()
             try:
-                resp = self.session.get(url, params=params, timeout=self.timeout_sec)
+                request_options = {} if allow_redirects else {"allow_redirects": False}
+                resp = self.session.get(url, params=params, timeout=self.timeout_sec, **request_options)
                 self._last_request_at = time.monotonic()
                 elapsed_ms = (time.perf_counter() - t0) * 1000
+                if not allow_redirects and 300 <= resp.status_code < 400:
+                    raise requests.HTTPError("Redirect tidak diizinkan untuk sumber ini.", response=resp)
                 if resp.status_code in (401, 403):
                     logger.warning("Akses ditolak %s untuk %s", resp.status_code, url)
                     raise ScraperBlockedError(f"Akses ditolak oleh server (HTTP {resp.status_code}).",

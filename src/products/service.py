@@ -194,12 +194,16 @@ def recommend_offline(job: dict[str, Any], *, repository: ProductRepository | No
                                            "Rekomendasi belum tersedia untuk kebutuhan pada lowongan ini.",
                                            fetched_at=iso_now(), search_links=links, role_analysis=analysis)
     repo = repository or ProductRepository(get_path("products_database"))
+    if not repo.path.is_file():
+        return ProductRecommendationResult(MODE_OFFLINE, "catalog_missing",
+                                           "Database produk belum tersedia. Impor dataset melalui Admin Data.",
+                                           needs=needs, fetched_at=iso_now(), search_links=links, role_analysis=analysis)
     limit = int(limit or load_settings().get("products", {}).get("offline_limit", 4))
     rejected: list[tuple[str, str]] = []
     try:
         recommendations = recommend_products(needs, repo, limit=limit, job=job, rejected=rejected)
-    except (sqlite3.Error, OSError) as exc:
-        return ProductRecommendationResult(MODE_OFFLINE, "catalog_unreadable", f"Katalog produk sedang tidak dapat dibaca: {exc}",
+    except (sqlite3.Error, OSError):
+        return ProductRecommendationResult(MODE_OFFLINE, "catalog_unreadable", "Katalog produk sedang tidak dapat dibaca.",
                                            needs=needs, fetched_at=iso_now(), search_links=links, role_analysis=analysis)
     cards = _offline_cards(recommendations)
     if cards:

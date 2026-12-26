@@ -1,6 +1,7 @@
 """Halaman Katalog Produk: status katalog offline, cache live, provider online, dan panduan impor dataset."""
 from __future__ import annotations
 
+import sqlite3
 import sys
 from contextlib import closing
 from pathlib import Path
@@ -18,6 +19,7 @@ from app.components.ui import data_mode_badge, hero, inject_css  # noqa: E402
 from src.config import get_path  # noqa: E402
 from src.products.categories import load_categories  # noqa: E402
 from src.products.keywords import ProductKeyword  # noqa: E402
+from src.products.normalization import canonical_url, product_listing_url  # noqa: E402
 from src.products.recommendation import NeedMatch  # noqa: E402
 from src.products.repository import ProductRepository, open_readonly  # noqa: E402
 from src.utils.time_utils import format_wib  # noqa: E402
@@ -27,15 +29,15 @@ init_state()
 hero("Katalog Produk Teknologi", "Data produk dipakai sebagai perangkat pendukung setelah pengguna memilih lowongan.")
 mode = st.session_state["data_mode"]
 data_mode_badge(mode)
-st.caption("Mode **offline** membaca katalog SQLite di bawah ini; mode **live** memanggil provider online dan tidak membaca katalog ini.")
+st.caption("Katalog SQLite tersedia di kedua mode. Aktifkan mode Live untuk mencari produk dari provider online.")
 
 # ------------------------------------------------------------------ katalog offline
 db = get_path("products_database")
 repo = ProductRepository(db)
 registry = load_categories()
-if mode == "offline":
-    st.subheader("Katalog offline (SQLite)")
-if mode == "offline" and db.is_file():
+local_urls = set()
+st.subheader("Katalog offline (SQLite)")
+if db.is_file():
     try:
         counts = repo.category_counts()
         total = sum(counts.values())
@@ -54,8 +56,9 @@ if mode == "offline" and db.is_file():
             st.dataframe([{"Sumber (source_id)": r[0], "Jumlah": r[1]} for r in sources], hide_index=True, width="stretch")
         selected = choose_product_category("offline_catalog")
         query = st.text_input("Cari nama atau merek produk", key="offline_catalog_query")
-        rows = repo.search(selected, query)
+        rows = repo.search(selected, query, include_uncategorized=True)
         if rows:
+            local_urls = {canonical_url(url) for row in rows if (url := product_listing_url(row["product_url"]))}
             st.caption(f"{len(rows)} hasil terbaru · maksimum 100")
             st.dataframe([
                 {"Produk": row["product_name"], "Merek": row["brand"], "Kategori": registry.path_label(row["category"]),
@@ -64,9 +67,9 @@ if mode == "offline" and db.is_file():
             ], hide_index=True, width="stretch")
         else:
             st.info("Tidak ada produk yang cocok dengan pencarian ini.")
-    except Exception as exc:
-        st.error(f"Database katalog tidak dapat dibaca: {exc}")
-elif mode == "offline":
+    except (sqlite3.Error, OSError):
+        st.error("Database katalog tidak dapat dibaca.")
+else:
     st.info("Database produk belum dibuat. Impor dataset produk untuk membuatnya (lihat panduan di bawah).")
 
 with st.expander("Cara menambah dataset produk / lowongan (anggota tim)"):
@@ -89,27 +92,36 @@ if mode == "live":
     category = registry.get(selected)
     query = st.text_input("Kata kunci pencarian live", key="live_catalog_query").strip()
     keyword = query or (category.label if category and category.name_terms and not category.legacy else "")
+    request_key = (selected, keyword)
     if st.button("Cari produk live", disabled=not (category and keyword)):
         need = NeedMatch(category.label, selected, (), 1, "", (), keywords_id=(keyword,))
         with st.spinner("Mengambil produk dari provider online…"):
             result = live_service.recommend(
                 {}, [need], keywords=[ProductKeyword(selected, keyword, "id", need.need, (), 1, "katalog")],
             )
+        st.session_state["live_catalog_result"] = (request_key, result)
+    previous = st.session_state.get("live_catalog_result")
+    if previous and previous[0] == request_key:
+        result = previous[1]
+        online_rows = [item for item in result.recommendations
+                       if canonical_url(item.product["product_url"]) not in local_urls]
         st.info(result.message)
         st.text(f"Kata kunci · {keyword}")
         st.text("Provider berhasil mengambil produk · " + (", ".join(result.providers_active) or "Belum ada"))
         found, displayed, elapsed = st.columns(3)
         found.metric("Produk ditemukan", result.products_found)
-        displayed.metric("Produk ditampilkan", len(result.recommendations))
+        displayed.metric("Produk ditampilkan", len(online_rows))
         elapsed.metric("Waktu pengambilan", f"{result.elapsed_ms / 1000:.1f} s")
-        if result.recommendations:
+        if duplicate_count := len(result.recommendations) - len(online_rows):
+            st.caption(f"{duplicate_count} listing online juga tampil dalam tabel SQLite di atas.")
+        if online_rows:
             st.dataframe([
                 {"Produk": item.product["product_name"],
                  "Kategori": registry.path_label(item.product.get("taxonomy_category") or item.product["category"]),
                  "Harga": item.product.get("price"), "Mata uang": item.product.get("currency"),
                  "Penjual": item.product.get("seller_name"), "Marketplace": item.product.get("marketplace"),
                  "URL": item.product.get("product_url")}
-                for item in result.recommendations
+                for item in online_rows
             ], hide_index=True, width="stretch", column_config={"URL": st.column_config.LinkColumn("URL produk asli")})
         for name, hint in result.providers_unconfigured:
             st.caption(f"{name} · {hint}")
@@ -117,19 +129,26 @@ if mode == "live":
             with st.expander("Status provider pencarian", expanded=bool(result.failed_sources)):
                 st.dataframe(result.provider_rows(), hide_index=True, width="stretch")
 
-cache = live_service.cache
-stats = cache.stats()
-c1, c2, c3, c4 = st.columns(4)
-c1.metric("Entri cache live", stats["entries"])
-c2.metric("Masih berlaku", stats["active_entries"])
-c3.metric("TTL (menit)", stats["ttl_minutes"])
-c4.metric("Ukuran cache", f"{stats['size_bytes'] / 1024:.0f} KB")
-st.caption(f"Cache live disimpan di `{cache.path}`.")
-if st.button("Kosongkan cache live"):
-    removed = cache.clear()
-    for key in [k for k in st.session_state if str(k).startswith("product_live_result::")]:
-        st.session_state.pop(key, None)
-    st.success(f"{removed} entri cache dihapus. Pengambilan berikutnya akan memanggil provider lagi.")
+with st.expander("Cache provider online"):
+    cache = live_service.cache
+    try:
+        if cache is None:
+            st.info("Cache SQLite sedang tidak tersedia. Pencarian online tetap dapat berjalan.")
+        else:
+            stats = cache.stats()
+            c1, c2, c3, c4 = st.columns(4)
+            c1.metric("Entri cache live", stats["entries"])
+            c2.metric("Masih berlaku", stats["active_entries"])
+            c3.metric("TTL (menit)", stats["ttl_minutes"])
+            c4.metric("Ukuran cache", f"{stats['size_bytes'] / 1024:.0f} KB")
+            if st.button("Kosongkan cache live"):
+                removed = cache.clear()
+                for key in [k for k in st.session_state if str(k).startswith("product_live_result::")]:
+                    st.session_state.pop(key, None)
+                st.session_state.pop("live_catalog_result", None)
+                st.success(f"{removed} entri cache dihapus. Pengambilan berikutnya akan memanggil provider lagi.")
+    except (sqlite3.Error, OSError):
+        st.warning("Cache produk online tidak dapat dibaca atau diperbarui.")
 
 with st.expander("Impor snapshot SQLite Tech Scraper ke katalog offline"):
     st.caption("Jalankan impor untuk snapshot yang sudah tersedia dan siap ditambahkan ke katalog offline.")

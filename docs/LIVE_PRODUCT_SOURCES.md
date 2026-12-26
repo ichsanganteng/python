@@ -2,7 +2,7 @@
 
 Mode **Live scraping** menggunakan adapter di `src/products/live/`. Tokopedia mendapat prioritas utama
 setelah feed berizin dikonfigurasi. Plaza IT tersedia sebagai sumber sekunder. Katalog offline
-(`data/products.db`) memiliki jalur pencarian dan impor tersendiri.
+(`data/products.db`) tetap tersedia saat mode Live dipilih, di detail lowongan dan halaman Katalog Produk.
 
 ## Alur
 
@@ -116,8 +116,9 @@ dan kedaluwarsa sesuai TTL live. Impor snapshot Tech Scraper lama tersedia melal
 
 Pada detail lowongan (mode live) tampil: status pengambilan, produk ditemukan/ditampilkan, waktu pengambilan,
 tabel per sumber (status, jumlah, dari cache, ms, pesan), sumber yang gagal (merah), daftar produk ditolak validasi,
-dan provider yang belum dikonfigurasi. Status `failed` berarti tidak ada sumber yang merespons; aplikasi **tidak**
-menampilkan data offline sebagai pengganti dan menyarankan mencoba ulang atau beralih ke mode offline.
+dan provider yang belum dikonfigurasi. Status `failed` menandai kegagalan sumber online. Bagian SQLite tetap
+tersedia dan tombol **Coba ulang** mengambil hasil online lagi. Jika provider mengalami timeout, layanan beralih
+ke provider berikutnya. Kegagalan cache SQLite ditangani dengan meneruskan pencarian online.
 
 ## Batasan
 

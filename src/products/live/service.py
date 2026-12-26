@@ -6,6 +6,7 @@ Kegagalan setiap provider dicatat per sumber dan tidak pernah ditutupi dengan da
 """
 from __future__ import annotations
 
+import sqlite3
 import time
 from dataclasses import dataclass, field
 from typing import Any, Callable
@@ -17,7 +18,7 @@ from src.products.hardware import HardwareFit
 from src.products.keywords import ProductKeyword, generate_product_keywords
 from src.products.live.base import (
     OK_STATUSES, STATUS_AUTH_ERROR, STATUS_BLOCKED, STATUS_NOT_CONFIGURED, STATUS_RATE_LIMITED, STATUS_SKIPPED,
-    STATUS_SUCCESS, BaseProductProvider, ProviderResult, classify_exception,
+    STATUS_SUCCESS, STATUS_TIMEOUT, BaseProductProvider, ProviderResult, classify_exception,
 )
 from src.products.live.cache import LiveProductCache
 from src.products.normalization import product_category, product_listing_url
@@ -108,9 +109,16 @@ class LiveProductService:
         self.settings = settings or load_settings()
         self.cfg = self.settings.get("products", {}).get("live", {})
         self.providers = providers if providers is not None else build_providers(self.settings)
-        self.cache = cache if cache is not None else LiveProductCache(
-            get_path("live_cache_dir") / "live_products_cache.db",
-            ttl_minutes=int(self.cfg.get("cache_ttl_minutes", 360)), max_entries=int(self.cfg.get("cache_max_entries", 400)))
+        self.cache = cache
+        if self.cache is None:
+            try:
+                self.cache = LiveProductCache(
+                    get_path("live_cache_dir") / "live_products_cache.db",
+                    ttl_minutes=int(self.cfg.get("cache_ttl_minutes", 360)),
+                    max_entries=int(self.cfg.get("cache_max_entries", 400)),
+                )
+            except (sqlite3.Error, OSError):
+                logger.warning("Cache SQLite produk live tidak dapat dibuka.")
 
     # ----------------------------------------------------------------- info
     def provider_overview(self) -> list[dict[str, Any]]:
@@ -156,27 +164,35 @@ class LiveProductService:
         total_calls = max(1, len(keywords) * len(providers))
         done = 0
         for provider in providers:
-            for keyword in keywords:
+            for index, keyword in enumerate(keywords):
                 done += 1
                 if progress:
                     progress(f"{provider.name}: '{keyword.keyword}'", done / total_calls)
-                cached = (self.cache.get(provider.code, keyword.category, keyword.keyword)
-                          if provider.cache_results and not refresh else None)
+                cached = None
+                if self.cache is not None and provider.cache_results and not refresh:
+                    try:
+                        cached = self.cache.get(provider.code, keyword.category, keyword.keyword)
+                    except (sqlite3.Error, OSError, ValueError, TypeError, AttributeError):
+                        logger.warning("Entri cache provider %s tidak dapat dibaca.", provider.code)
                 if cached is not None:
                     provider_results.append(cached)
                     continue
                 try:
                     result = provider.search(keyword.keyword, keyword.category, limit=per_keyword)
                 except Exception as exc:  # provider yang menyalahi kontrak tidak boleh menjatuhkan aplikasi
-                    logger.exception("Provider %s gagal", provider.code)
                     status, message = classify_exception(exc)
+                    logger.warning("Provider %s gagal dengan status %s.", provider.code, status)
                     result = ProviderResult(provider.code, provider.name, keyword.keyword, keyword.category,
                                             status=status, error_message=message,
                                             fetched_at=iso_now())
                 provider_results.append(result)
-                if result.ok and provider.cache_results:
-                    self.cache.put(result)
-                if result.status in {STATUS_AUTH_ERROR, STATUS_BLOCKED, STATUS_NOT_CONFIGURED, STATUS_RATE_LIMITED}:
+                if result.ok and provider.cache_results and self.cache is not None:
+                    try:
+                        self.cache.put(result)
+                    except (sqlite3.Error, OSError):
+                        logger.warning("Cache provider %s tidak dapat diperbarui.", provider.code)
+                if result.status in {STATUS_AUTH_ERROR, STATUS_BLOCKED, STATUS_NOT_CONFIGURED, STATUS_RATE_LIMITED, STATUS_TIMEOUT}:
+                    done += len(keywords) - index - 1
                     break
 
         recommendations, rejected, duplicates, candidates_total = self._rank(job, needs, provider_results, limit)
@@ -188,6 +204,9 @@ class LiveProductService:
             status = "partial"
             message = (f"{len(recommendations)} produk relevan; sumber gagal: "
                        + ", ".join(sorted({r.source_name for r in failures})) + ".")
+        elif failures and (responded or any(r.products for r in provider_results)):
+            status, message = "partial", ("Belum ada listing yang lolos validasi. Sumber gagal: "
+                                          + ", ".join(sorted({r.source_name for r in failures})) + ".")
         elif any(r.products for r in provider_results):
             status, message = "empty", "Sumber online merespons tetapi tidak ada produk yang lolos validasi relevansi."
         elif responded:

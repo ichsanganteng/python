@@ -6,13 +6,13 @@ Proyek UAS Project-Based Learning mata kuliah Kecerdasan Buatan, Program Studi T
 
 ## Deskripsi dan tujuan
 
-VoiceJob AI menerima perintah suara Bahasa Indonesia (bercampur istilah pekerjaan berbahasa Inggris), memahami kebutuhan pencari kerja (posisi, lokasi, skill, pendidikan, pengalaman, jenis kerja, mode kerja, gaji), mengambil lowongan dari portal publik Indonesia yang mengizinkan scraping, membersihkan dan menyimpannya ke SQLite, lalu memeringkat lowongan dengan skor relevansi yang transparan. Setelah pengguna memilih satu lowongan, sistem menganalisis judul, deskripsi, kualifikasi, dan skill lowongan untuk menentukan kategori kebutuhan perangkat kerja (laptop, monitor, SSD, perangkat jaringan, alat instalasi jaringan, server, NAS, UPS, keyboard, pen tablet, firewall) dan menampilkan produk nyata: dari **katalog SQLite lokal** (mode offline) atau dari **provider online** (mode live). Sistem memberi **dukungan keputusan**; keputusan akhir pada pengguna.
+VoiceJob AI menerima perintah suara Bahasa Indonesia (bercampur istilah pekerjaan berbahasa Inggris), memahami kebutuhan pencari kerja (posisi, lokasi, skill, pendidikan, pengalaman, jenis kerja, mode kerja, gaji), mengambil lowongan dari portal publik Indonesia yang mengizinkan scraping, membersihkan dan menyimpannya ke SQLite, lalu memeringkat lowongan dengan skor relevansi yang transparan. Setelah pengguna memilih satu lowongan, sistem menganalisis judul, deskripsi, kualifikasi, dan skill untuk menentukan perangkat pendukung. Katalog SQLite tersedia di kedua mode. Mode Live juga menampilkan hasil provider online dengan status tiap sumber.
 
 Tujuan proyek: (1) pipeline end-to-end Speech Recognition → NLP → Web Scraping → Data Cleaning → SQLite → Recommendation Engine → Dashboard yang benar-benar terintegrasi; (2) rekomendasi produk teknologi yang relevan, bersumber jelas, dan tidak dikarang; (3) pengukuran kinerja modul (WER, Precision/Recall/F1, Precision@K, parsing success rate); (4) pengujian penerimaan pengguna (Black-Box dan UAT); (5) alur kontribusi dataset yang aman untuk seluruh anggota tim.
 
 ## Fitur
 
-- **Dua mode data yang terpisah tegas** (sidebar): *Dataset offline (SQLite)* membaca `data/voicejob.db` dan `data/products.db` tanpa akses internet; *Live scraping* memanggil adapter lowongan online dan provider produk online, melaporkan status setiap sumber, dan **tidak** diam-diam memakai data offline sebagai hasil live.
+- **Dua mode data** di sidebar. *Dataset offline (SQLite)* membaca `data/voicejob.db` dan `data/products.db`. *Live scraping* juga memanggil adapter lowongan dan provider produk online. Detail lowongan menampilkan katalog SQLite terlebih dahulu, lalu hasil online dengan status masing-masing sumber. Browser dapat meminta gambar produk dari host asalnya di kedua mode.
 - Rekam suara di browser, unggah audio (WAV/MP3/M4A/OGG/FLAC/WEBM), atau ketik teks; transkripsi Faster-Whisper (CPU, int8) Bahasa Indonesia dengan koreksi dan validasi audio.
 - NLP rule-based: normalisasi, intent, 15 parameter (posisi, lokasi 38 provinsi, skill, gaji Rupiah, pendidikan, pengalaman, jenis dan mode kerja).
 - Scraper lowongan modular: Kalibrr, LokerIndonesia, Dealls, Karirhub Kemnaker, Jooble (API, key opsional), Remotive (API): rate limit, timeout, retry + backoff, deteksi perubahan struktur, logging, dedup, dataset raw dan cleaned (CSV/JSON) + SQLite.
@@ -51,7 +51,7 @@ Python 3.11 · Faster-Whisper 1.2.1 · scikit-learn 1.9.1 · pandas 3.1.2 · Req
 
 ```
 voicejob-ai/
-├── app/                      # Streamlit: main.py (sidebar mode data), pages/ (9 halaman), components/ (ui, state, job_detail)
+├── app/                      # Streamlit: main.py (sidebar mode data), pages/ (10 halaman), components/
 ├── src/
 │   ├── perception/           # speech_recognition.py
 │   ├── nlp/                  # preprocessing, intent, entity, salary, location, dictionaries, processor
@@ -70,7 +70,7 @@ voicejob-ai/
 ├── data/                     # voicejob.db, products.db (tidak di Git), raw/, cleaned/, cache/ (live), import/{jobs,products,templates}/, test_dataset/
 ├── scripts/                  # init_db, run_scraper, run_evaluation, backup_db, import_jobs, import_products, db_report,
 │                             # optimize_products_db, db_bundle, export_report, make_archive, deploy_hf_space, db_sync
-├── tests/                    # 239 tes pytest (unit, integrasi, smoke halaman, pemisahan mode, provider live, impor dataset) + fixtures
+├── tests/                    # Pytest (unit, integrasi, smoke halaman, provider live, impor dataset) + fixtures
 ├── docs/                     # DATA_CONTRIBUTION_GUIDE, JOB_DATA_SCHEMA, PRODUCT_DATA_SCHEMA, LIVE_PRODUCT_SOURCES,
 │                             # DATABASE_DISTRIBUTION, analysis/, diagrams/, deployment/, proposal/, report/, uat/, presentation/
 ├── backups/ · logs/          # cadangan SQLite (otomatis sebelum impor/optimasi); log aplikasi, logs/import/, laporan optimasi
@@ -89,23 +89,21 @@ Instalasi cepat: `install.bat` lalu `run.bat` (aplikasi di `http://localhost:850
 ```powershell
 cd "C:\path\ke\voicejob-ai"
 py -3.11 -m venv .venv
-.\.venv\Scripts\Activate.ps1              # bila diblokir: Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
-Copy-Item .env.example .env               # isi API key provider live bila punya (opsional)
-python scripts\init_db.py                 # membuat skema data\voicejob.db
-# Dataset awal: terima bundel database dari tim (docs\DATABASE_DISTRIBUTION.md) ATAU scraping sendiri:
-python scripts\run_scraper.py --keywords-file data\test_dataset\scrape_keywords.txt --sources kalibrr lokerindonesia dealls --pages 2
-streamlit run app\main.py
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+.\.venv\Scripts\python.exe scripts\init_db.py
+.\.venv\Scripts\python.exe -m streamlit run app\main.py --server.address 127.0.0.1
 ```
 
-> Catatan: bila `.venv` dibuat di komputer lain, `.venv\pyvenv.cfg` menunjuk ke Python yang tidak ada. Buat ulang venv (`py -3.11 -m venv .venv`) atau perbaiki baris `home =` agar menunjuk ke instalasi Python 3.11 lokal.
+Gunakan `.env.example` untuk mengetahui nama variabel. Isi `VOICEJOB_ADMIN_PASSWORD` untuk membuka Admin Data. Isi kredensial hanya untuk provider yang memiliki izin. Konfigurasi path dan provider berada di `config/settings.yaml`. Jalankan `python -m pip check` setelah membuat environment jika penyiapan dependensi gagal.
+
+ZIP distribusi berisi source, konfigurasi contoh, skema, template, dan fixture uji. Untuk memakai data tim, impor salinan bundel sesuai [Panduan distribusi database](docs/DATABASE_DISTRIBUTION.md). Untuk menguji dengan file CSV/XLSX sendiri, unggah lewat Admin Data atau simpan file dalam `data/import/` sebelum memanggilnya dari form. Katalog `data/products.db` dibuat saat impor produk pertama. Riwayat, laporan dan backup tersedia di Admin Data. [Panduan uji manual pascapembaruan](docs/UJI_MANUAL_PASCAPEMBARUAN.md).
 
 ## Menjalankan aplikasi dan tes
 
 ```powershell
 streamlit run app\main.py                  # aplikasi
-python -m pytest -q                        # seluruh tes (251 lulus, 21 Des 2026, tanpa jaringan)
+python -m pytest -q                        # seluruh tes root project
 python -m pytest -q tests\test_data_mode_separation.py tests\test_live_products.py tests\test_dataset_import.py
 python scripts\run_evaluation.py --modules nlp scraper
 ```
@@ -132,7 +130,7 @@ python scripts\run_evaluation.py --modules nlp scraper
 | Google Shopping (Serper.dev) | `VOICEJOB_SERPER_API_KEY` | API `POST /shopping` |
 | eBay Browse API | `VOICEJOB_EBAY_CLIENT_ID` + `VOICEJOB_EBAY_CLIENT_SECRET` | API resmi marketplace (OAuth client credentials) |
 
-- Cara mengetahui pengambilan berhasil: panel status di detail lowongan (status, produk ditemukan/ditampilkan, waktu, tabel per sumber, sumber gagal, produk ditolak validasi, provider belum dikonfigurasi). Status `failed` tidak digantikan data offline; tersedia tombol **Coba ulang** dan pengguna dapat kembali ke mode offline di sidebar.
+- Detail lowongan menampilkan katalog SQLite sebelum pencarian provider. Listing dengan URL kanonis yang sama tampil sekali ketika sudah tampil pada bagian SQLite. Status online, jumlah hasil, waktu, status sumber, hasil validasi dan tombol **Coba ulang** tersedia di panel online. Halaman Katalog Produk menyediakan pencarian SQLite dan, dalam mode Live, pencarian provider.
 - Batasan: Plaza IT adalah satu toko (stok/merek terbatas, spesifikasi di daftar sering kosong); provider berbasis key butuh akun dan kuota; tidak ada bypass CAPTCHA/login/anti-bot; sumber yang menolak (403/429) dilaporkan gagal. Rincian: [docs/LIVE_PRODUCT_SOURCES.md](docs/LIVE_PRODUCT_SOURCES.md).
 
 Konfigurasi di `config/settings.yaml` → `products` (`offline_limit`, `live.limit`, `max_keywords`, `request_timeout_sec`, `rate_limit_sec`, `cache_ttl_minutes`, `cache_max_entries`, `providers.*.enabled`).

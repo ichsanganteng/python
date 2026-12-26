@@ -25,7 +25,7 @@ from src.config import get_path
 from src.products.categories import CategoryConfig, load_categories
 from src.products.classification import map_product_category
 from src.products.importer import import_snapshot
-from src.products.normalization import canonical_url, normalize_product, parse_price_text, web_url
+from src.products.normalization import canonical_url, normalize_product, parse_price_text, product_listing_url, web_url
 from src.products.repository import open_readonly
 from src.utils.datasets import read_tabular
 from src.utils.time_utils import iso_now
@@ -198,8 +198,8 @@ def validate_product_row(row: dict[str, Any], default_source: str, *,
     if len(name) < 3:
         issues.append("product_name kosong/terlalu pendek")
     url = web_url(_field(row, "product_url"))
-    if url is None:
-        issues.append("product_url bukan URL http(s) yang valid")
+    if url is None or product_listing_url(url) is None:
+        issues.append("product_url harus berupa URL http(s) ke listing produk asli")
     price_raw = row.get("price")
     price = None
     if price_raw not in (None, ""):

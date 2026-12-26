@@ -4,6 +4,7 @@ from __future__ import annotations
 import csv
 import json
 import os
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -74,11 +75,16 @@ def isolated(tmp_path, monkeypatch):
 
 
 def _run_import_via_ui(kind: str, file_path: Path, source: str = "tim_uji", *, update: bool = False) -> AppTest:
+    server_dir = file_path.parent / "import"
+    server_dir.mkdir(exist_ok=True)
+    staged_path = server_dir / file_path.name
+    if file_path.is_file():
+        shutil.copyfile(file_path, staged_path)
     at = AppTest.from_file(PAGE, default_timeout=180).run()
     at.text_input(key="admin_password_input").set_value("rahasia-tim").run()
     assert not at.exception, [e.value for e in at.exception]
     at.text_input(key=f"{kind}_source").set_value(source)
-    at.text_input(key=f"{kind}_path").set_value(str(file_path))
+    at.text_input(key=f"{kind}_path").set_value(str(staged_path))
     if update:
         at.checkbox(key=f"{kind}_update").check()
     at.button(key=f"{kind}_check").click().run()

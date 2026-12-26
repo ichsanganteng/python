@@ -16,7 +16,7 @@ import json
 import re
 import time
 from typing import Any
-from urllib.parse import quote, urljoin
+from urllib.parse import quote, urljoin, urlsplit
 
 from bs4 import BeautifulSoup
 
@@ -25,7 +25,7 @@ from src.products.live.base import (
     SOURCE_QUALITY_STRUCTURED, STATUS_FAILED, STATUS_SKIPPED, BaseProductProvider, LiveProduct, ProviderResult,
     classify_exception,
 )
-from src.products.normalization import parse_price_range, web_url
+from src.products.normalization import parse_price_range, product_listing_url, web_url
 from src.utils.logging_config import get_logger
 from src.utils.time_utils import iso_now
 
@@ -45,6 +45,15 @@ def listing_url(category_path: str, page: int = 1) -> str:
     return url if page <= 1 else f"{url}&p={page}"
 
 
+def _product_url(value: str) -> str | None:
+    url = product_listing_url(urljoin(BASE_URL, value))
+    if url:
+        parsed = urlsplit(url)
+        if parsed.scheme == "https" and parsed.hostname in {"www.plazait.co.id", "plazait.co.id"} and parsed.port in {None, 443}:
+            return url
+    return None
+
+
 def parse_listing(html: str, *, category: str, keyword: str, source_name: str = "Plaza IT") -> list[LiveProduct]:
     """Ambil kartu produk dari halaman kategori. Melempar StructureChangedError bila pola tidak ditemukan."""
     soup = BeautifulSoup(html, "lxml")
@@ -61,7 +70,7 @@ def parse_listing(html: str, *, category: str, keyword: str, source_name: str = 
         name = (title_el.get_text(" ", strip=True) if title_el else "") or (card.find("img", alt=True) or {}).get("alt", "")
         name = re.sub(r"\s+", " ", name or "").strip()
         href = card.get("href") or ""
-        url = web_url(urljoin(BASE_URL, href))
+        url = _product_url(href)
         if not name or not url:
             continue
         price_el = card.select_one(".prod-price-final") or card.select_one(".final") or card.select_one(".prices")
@@ -133,7 +142,7 @@ class PlazaITProvider(BaseProductProvider):
         cached = self._pages.get(url)
         if cached and time.monotonic() - cached[0] < self.PAGE_CACHE_SEC:
             return cached[1]
-        html = self.client.get(url).text
+        html = self.client.get(url, allow_redirects=False).text
         self._pages[url] = (time.monotonic(), html)
         return html
 
@@ -180,12 +189,12 @@ class PlazaITProvider(BaseProductProvider):
 
     def _enrich(self, product: LiveProduct) -> None:
         """Lengkapi deskripsi/merek dari JSON-LD halaman produk; kegagalan tidak membatalkan hasil."""
-        if not product.product_url:
+        if not product.product_url or not (url := _product_url(product.product_url)):
             return
         try:
-            response = self.client.get(product.product_url)
+            response = self.client.get(url, allow_redirects=False)
         except Exception as exc:
-            logger.info("Detail Plaza IT dilewati (%s): %s", product.product_url, exc)
+            logger.info("Detail Plaza IT dilewati (%s).", type(exc).__name__)
             return
         item = parse_product_jsonld(response.text)
         if not item:

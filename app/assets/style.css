@@ -51,3 +51,18 @@
 .vj-score { font-size: 1.5rem; font-weight: 700; color: var(--vj-accent); }
 
 div[data-testid="stSidebar"] { background: #f8fafc; }
+
+.stButton button:focus-visible,
+.stLinkButton a:focus-visible,
+[data-testid="stSidebarNav"] a:focus-visible {
+  outline: 2px solid var(--vj-primary);
+  outline-offset: 3px;
+}
+
+[data-testid="stCaptionContainer"] { overflow-wrap: anywhere; }
+
+@media (max-width: 640px) {
+  .block-container { padding-inline: 1rem; }
+  .vj-hero { padding: 1rem; }
+  .vj-hero h1 { font-size: 1.35rem; }
+}

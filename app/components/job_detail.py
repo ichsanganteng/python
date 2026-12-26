@@ -2,13 +2,14 @@
 
 Jalur data rekomendasi produk mengikuti mode di sidebar:
 - offline : katalog SQLite lokal (data/products.db), tanpa permintaan jaringan;
-- live    : provider online (src/products/live) dengan status per sumber, cache ber-TTL, dan tombol coba ulang.
+- live    : katalog SQLite dan hasil provider online dengan status per sumber dan tombol coba ulang.
 Tautan pencarian marketplace tetap disediakan sebagai fitur tambahan dan dibedakan dari produk hasil pengambilan.
 """
 from __future__ import annotations
 
 import hashlib
 import time
+from html import escape
 
 import pandas as pd
 import streamlit as st
@@ -18,7 +19,7 @@ from app.components.ui import badge, location_text, salary_text
 from src.database.roles import RoleAnalysis
 from app.components.product_categories import choose_product_category
 from src.products.categories import category_label, load_categories
-from src.products.normalization import product_image_url, product_listing_url, web_url
+from src.products.normalization import canonical_url, product_image_url, product_listing_url, web_url
 from src.products.recommendation import job_skills
 from src.products.service import (
     MODE_LIVE, MODE_OFFLINE, ProductCard, ProductRecommendationResult, analyze_job_role, recommend_for_job,
@@ -31,16 +32,54 @@ def _job_key(job: dict) -> str:
     return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:12]
 
 
+def _show_product_image(value: str | None) -> None:
+    url = product_image_url(value)
+    if not url:
+        with st.container(border=True, width=160):
+            st.caption("Gambar tidak tersedia")
+        return
+
+    # URL is an escaped HTML attribute. The script is static and the browser fetches the image.
+    markup = f"""
+    <style>
+      body {{ margin: 0; font: 14px system-ui; }}
+      figure {{ box-sizing: border-box; margin: 0; height: 106px; display: grid;
+        place-items: center; border-radius: 8px; overflow: hidden;
+        background: #f1f5f9; color: #334155; text-align: center; }}
+      img {{ width: 100%; height: 106px; object-fit: contain; }}
+    </style>
+    <figure>
+      <figcaption role="status">Memuat gambar…</figcaption>
+      <img hidden data-src="{escape(url, quote=True)}" alt="Foto produk" referrerpolicy="no-referrer">
+    </figure>
+    <script>
+      const image = document.querySelector('img');
+      const caption = document.querySelector('figcaption');
+      const showFallback = () => {{
+        clearTimeout(timer);
+        image.removeAttribute('src');
+        caption.textContent = 'Gambar tidak tersedia';
+      }};
+      const timer = setTimeout(showFallback, 5000);
+      image.addEventListener('error', showFallback, {{once: true}});
+      image.addEventListener('load', () => {{
+        if (!image.hasAttribute('src')) return;
+        clearTimeout(timer);
+        caption.hidden = true;
+        image.hidden = false;
+      }}, {{once: true}});
+      image.src = image.dataset.src;
+    </script>
+    """
+    st.iframe(markup, width=160, height=108, tab_index=-1, alt="Gambar produk")
+
+
 def _show_product(card: ProductCard) -> None:
     with st.container(border=True):
         match = f"{card.match_level} Match" if card.match_level in {"Minimum", "Standard"} else card.match_level
         st.markdown(f"**{match}**")
         st.text(card.name)
-        if image := product_image_url(card.image_url):
-            st.image(image, width=160)
-        else:
-            with st.container(border=True, width=160):
-                st.caption("Gambar tidak tersedia")
+        _show_product_image(card.image_url)
         st.text(f'{card.brand or "Merek tidak tersedia"} · {card.price_text}')
         st.text(f"Marketplace · {card.marketplace or 'Tidak tersedia'}")
         st.text(f"Penjual · {card.seller_name or 'Tidak tersedia'}")
@@ -86,10 +125,21 @@ def _show_products_by_match(cards: list[ProductCard]) -> None:
     )
     for level, title, description in groups:
         products = [card for card in cards if card.match_level == level]
+        if not products:
+            continue
         st.markdown(f"#### {title} · {len(products)}")
         st.caption(description)
         for card in products:
             _show_product(card)
+
+
+def _filter_cards(cards: list[ProductCard], key: str) -> list[ProductCard]:
+    codes = {code for card in cards for code in (card.category, card.taxonomy_category) if code}
+    selected = choose_product_category(key, codes) if codes else None
+    if not selected:
+        return cards
+    matches = load_categories().descendants(selected)
+    return [card for card in cards if card.category in matches or card.taxonomy_category in matches]
 
 
 def _show_role_analysis(analysis: RoleAnalysis) -> None:
@@ -170,10 +220,25 @@ def show_product_recommendations(job: dict, data_mode: str | None = None) -> Pro
     analysis = analyze_job_role(job)
     _show_role_analysis(analysis)
     st.subheader("Rekomendasi Produk Teknologi Pendukung Pekerjaan")
+    local_urls = set()
     if mode == MODE_OFFLINE:
         st.markdown(badge("MODE OFFLINE · Dataset lokal aktif (data/products.db)", "offline"), unsafe_allow_html=True)
         result = recommend_for_job(job, MODE_OFFLINE, analysis=analysis)
     else:
+        st.subheader("Katalog Lokal (SQLite)")
+        local_result = recommend_for_job(job, MODE_OFFLINE, analysis=analysis)
+        local_cards = _filter_cards(local_result.cards, f"job_products_local_{_job_key(job)}")
+        local_urls = {canonical_url(card.product_url) for card in local_cards if card.product_url}
+        if local_cards:
+            st.metric("Produk katalog lokal", len(local_cards))
+            _show_products_by_match(local_cards)
+        elif local_result.status in {"catalog_unreadable", "catalog_missing"}:
+            st.warning(local_result.message)
+        else:
+            st.info(local_result.message if not local_result.cards else "Kategori ini tidak memiliki produk lokal yang cocok.")
+
+        st.divider()
+        st.subheader("Hasil provider online")
         st.markdown(badge("MODE LIVE · Pencarian produk online", "live"), unsafe_allow_html=True)
         key = f"product_live_result::{_job_key(job)}"
         live_service = state.get_live_service()
@@ -192,32 +257,33 @@ def show_product_recommendations(job: dict, data_mode: str | None = None) -> Pro
                 status.update(label=f"Pengambilan data live selesai: {result.message}",
                               state="complete" if result.ok else "error")
             ttl = max(1, int(live_service.cfg.get("cache_ttl_minutes", 360))) * 60
+            if result.failed_sources or result.status == "no_provider":
+                ttl = min(ttl, 30)
             st.session_state[key] = (version, result, time.monotonic() + ttl)
         live_status = st.container()
 
-    if result.status in {"no_needs", "empty", "catalog_unreadable", "disabled"}:
+    if result.status in {"no_needs", "empty", "catalog_unreadable", "catalog_missing", "disabled"}:
         (st.warning if result.status == "catalog_unreadable" else st.info)(result.message)
     elif result.status == "no_provider":
-        st.error(result.message + " Isi API key di .env atau aktifkan provider di settings.yaml, lalu coba ulang. "
-                 "Kamu juga dapat kembali ke mode offline di sidebar.")
+        st.error(result.message + " Isi konfigurasi provider di .env dan settings.yaml, lalu coba ulang.")
     elif result.status == "failed":
-        st.error(result.message + " Tekan tombol coba ulang, atau pilih mode offline di sidebar.")
+        st.error(result.message + " Tekan tombol coba ulang untuk mengambil ulang hasil online.")
     elif result.status == "partial":
         st.warning(result.message)
 
-    codes = {code for card in result.cards for code in (card.category, card.taxonomy_category) if code}
-    selected = choose_product_category(f"job_products_{mode}_{_job_key(job)}", codes) if codes else None
-    matches = load_categories().descendants(selected) if selected else set()
-    cards = [card for card in result.cards if not selected or card.category in matches or card.taxonomy_category in matches]
+    distinct = [card for card in result.cards if not card.product_url or canonical_url(card.product_url) not in local_urls]
+    cards = _filter_cards(distinct, f"job_products_{mode}_{_job_key(job)}")
     if mode == MODE_LIVE:
         with live_status:
             if _show_live_status(result, displayed=len(cards), retry_key=f"{key}::retry"):
                 st.session_state[f"{key}::refresh"] = True
                 st.session_state.pop(key, None)
                 st.rerun()
+        if overlap := len(result.cards) - len(distinct):
+            st.caption(f"{overlap} listing online juga tersedia pada hasil Katalog Lokal (SQLite).")
     if cards:
         _show_products_by_match(cards)
-    elif mode == MODE_LIVE:
+    elif mode == MODE_LIVE and not result.cards:
         st.info("Pencarian live belum menghasilkan listing produk yang cocok. Lihat status provider di atas.")
     if result.rejected:
         with st.expander(f"Produk yang tidak lolos ({len(result.rejected)})"):

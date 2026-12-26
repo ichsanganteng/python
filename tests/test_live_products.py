@@ -177,7 +177,7 @@ def test_service_contains_provider_exceptions(tmp_path):
     broken = FakeProvider("broken", raise_exc=RuntimeError("kontrak dilanggar"))
     result = _service(tmp_path, broken).recommend(JOB, job_needs(JOB))
     assert result.status == "failed" and all(r.status == STATUS_FAILED for r in result.provider_results)
-    assert "RuntimeError" in result.provider_results[0].error_message
+    assert result.provider_results[0].error_message == "Provider mengalami kesalahan saat memproses respons."
 
 
 @pytest.mark.parametrize(("code", "expected"), [(401, STATUS_AUTH_ERROR), (403, STATUS_BLOCKED)])

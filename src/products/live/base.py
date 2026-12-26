@@ -193,7 +193,7 @@ def classify_exception(exc: Exception) -> tuple[str, str]:
             return classify_exception(exc.__cause__)
         if "timeout" in str(exc).casefold():
             return STATUS_TIMEOUT, "Permintaan melewati batas waktu."
-        return STATUS_FAILED, f"Gangguan jaringan: {exc}"
+        return STATUS_FAILED, "Sumber tidak dapat dihubungi."
     if isinstance(exc, requests.RequestException):
         return STATUS_FAILED, f"Gangguan jaringan: {exc.__class__.__name__}"
-    return STATUS_FAILED, f"{exc.__class__.__name__}: {exc}"
+    return STATUS_FAILED, "Provider mengalami kesalahan saat memproses respons."

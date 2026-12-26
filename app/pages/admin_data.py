@@ -73,11 +73,16 @@ def _resolve_file(kind: str, uploaded, typed_path: str) -> Path | None:
     typed = (typed_path or "").strip().strip('"')
     if not typed:
         return None
+    root = get_path("import_dir").resolve()
     path = Path(typed)
     if not path.is_absolute():
-        path = PROJECT_ROOT / path
+        project_path = (PROJECT_ROOT / path).resolve()
+        path = project_path if project_path.is_relative_to(root) else root / path
+    path = path.resolve()
+    if not path.is_relative_to(root):
+        raise ValueError("Pilih file dari direktori impor server atau unggah dataset.")
     if not path.is_file():
-        raise FileNotFoundError(f"File tidak ditemukan: {path}")
+        raise ValueError("File tidak ditemukan di direktori impor server.")
     if path.suffix.lower() not in ALLOWED_UPLOAD_SUFFIXES:
         raise ValueError(f"Format {path.suffix} tidak didukung. Gunakan CSV, XLSX, JSON, atau JSONL.")
     return path
@@ -111,12 +116,14 @@ def _import_section(kind: str) -> None:
                     else:
                         plan = prepare_products(path, source=source)
                 st.session_state[f"{kind}_plan"] = plan
-        except (ValueError, FileNotFoundError) as exc:
+        except UnicodeError:
+            st.error("Encoding file tidak didukung. Simpan CSV atau JSON sebagai UTF-8.")
+        except ValueError as exc:
             st.session_state.pop(f"{kind}_plan", None)
             st.error(f"File tidak dapat diproses: {exc}")
-        except Exception as exc:  # file rusak / format tidak terbaca
+        except Exception:  # file rusak / format tidak terbaca
             st.session_state.pop(f"{kind}_plan", None)
-            st.error(f"Gagal membaca file ({exc.__class__.__name__}): {exc}")
+            st.error("Gagal membaca file. Periksa format dataset dan ketersediaan database.")
     if b2.button("Batalkan / bersihkan", key=f"{kind}_reset", width="stretch"):
         st.session_state.pop(f"{kind}_plan", None)
         st.session_state.pop(f"{kind}_report", None)
@@ -183,7 +190,7 @@ def _import_section(kind: str) -> None:
     if report is not None:
         st.markdown("**Ringkasan hasil import**")
         if report.status == "failed":
-            st.error(f"Import gagal dan dibatalkan (rollback): {report.error_message}")
+            st.error("Impor gagal. Periksa ulang dataset dan lihat laporan impor di server.")
         elif report.status == "partial":
             st.warning("Import selesai; sebagian baris ditolak (lihat angka di bawah dan laporan JSON).")
         else:
@@ -214,7 +221,9 @@ def _import_section(kind: str) -> None:
             with st.expander("Detail kesalahan per baris"):
                 st.dataframe(pd.DataFrame([{**item, "reasons": " · ".join(item["reasons"])}
                                            for item in (*report.invalid, *report.issues)]), hide_index=True)
-        st.caption(f"Backup: `{report.backup or '-'}` · Laporan: `{report.report_path}` · Riwayat #{report.history_id or '-'}")
+        backup_name = Path(report.backup).name if report.backup else '-'
+        report_name = Path(report.report_path).name if report.report_path else '-'
+        st.caption(f"Backup · `{backup_name}` | Laporan · `{report_name}` | Riwayat #{report.history_id or '-'}")
 
 
 def _master_report(report) -> None:
@@ -248,8 +257,12 @@ def _master_import() -> None:
             if path is None:
                 raise ValueError("Pilih file atau masukkan path dataset.")
             st.session_state[plan_key] = prepare_master(roles, kind, path, update_existing=update)
-        except Exception as exc:
+        except UnicodeError:
+            st.error("Encoding file master tidak didukung. Simpan CSV sebagai UTF-8.")
+        except ValueError as exc:
             st.error(f"File master tidak dapat diproses. {exc}")
+        except Exception:
+            st.error("File master tidak dapat diproses. Periksa format dataset dan ketersediaan database.")
     plan = st.session_state.get(plan_key)
     if plan:
         st.caption(f"Preview {plan.file_name} · {len(plan.rows)} baris · {len(plan.issues)} ditolak.")
